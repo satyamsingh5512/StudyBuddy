@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'StudyBuddy',
     short_name: 'StudyBuddy',
-    description: 'AI-powered study planning, focus, goals, and progress tracking.',
+    description: 'Study planning, focus, goals, and progress tracking.',
     start_url: '/dashboard',
     scope: '/',
     display: 'standalone',
