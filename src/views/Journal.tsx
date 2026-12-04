@@ -611,7 +611,7 @@ export default function Journal() {
               <span className="text-xs text-muted-ink">{recentEntries.length}</span>
             </div>
             {rangeQuery.isError ? (
-              <button type="button" onClick={() => void rangeQuery.refetch()} className="flex items-center gap-2 text-xs text-brand"><RefreshCw className="h-3.5 w-3.5" /> {rangeQuery.error instanceof ContentNetworkError ? 'Offline — retry list' : 'Could not load entries — retry'}</button>
+              <button type="button" onClick={() => void rangeQuery.refetch()} className="flex items-center gap-2 text-xs text-brand"><RefreshCw className="h-3.5 w-3.5" /> {rangeQuery.error instanceof ContentNetworkError ? 'Offline. Retry list' : 'Could not load entries. Retry'}</button>
             ) : recentEntries.length ? (
               <ul className="max-h-64 space-y-1 overflow-y-auto xl:max-h-[360px]">
                 {recentEntries.map((entry) => (
@@ -670,7 +670,7 @@ export default function Journal() {
             <div className="grid min-h-[520px] place-items-center rounded-2xl border border-hairline bg-surface text-sm text-muted-ink">Loading journal entry…</div>
           ) : entryQuery.isError ? (
             <div className="grid min-h-[520px] place-items-center rounded-2xl border border-hairline bg-surface text-center">
-              <div><p className="text-sm text-ink">{entryQuery.error instanceof ContentNetworkError ? 'Offline — this journal entry could not be fetched.' : 'This journal entry could not be loaded from the server.'}</p><p className="mt-1 text-xs text-muted-ink">Any draft already kept in this tab is unchanged.</p><button type="button" onClick={() => void entryQuery.refetch()} className="mt-3 text-xs text-brand hover:underline">Try again</button></div>
+              <div><p className="text-sm text-ink">{entryQuery.error instanceof ContentNetworkError ? 'Offline. This journal entry could not be fetched.' : 'This journal entry could not be loaded from the server.'}</p><p className="mt-1 text-xs text-muted-ink">Any draft already kept in this tab is unchanged.</p><button type="button" onClick={() => void entryQuery.refetch()} className="mt-3 text-xs text-brand hover:underline">Try again</button></div>
             </div>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
