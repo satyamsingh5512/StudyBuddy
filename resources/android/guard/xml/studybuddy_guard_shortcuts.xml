@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the StudyBuddy icon to open Scroll Guard without going through the web app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/studybuddy_guard_shortcut_icon"
+        android:shortcutId="scroll_guard"
+        android:shortcutLongLabel="@string/studybuddy_guard_shortcut_long"
+        android:shortcutShortLabel="@string/studybuddy_guard_shortcut_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="in.satym.studybuddy.guard.GuardSettingsActivity"
+            android:targetPackage="in.satym.studybuddy" />
+    </shortcut>
+</shortcuts>
