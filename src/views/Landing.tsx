@@ -1,179 +1,235 @@
 'use client';
 
-import type { CSSProperties } from 'react';
 import { useAtomValue } from 'jotai';
-import { BlurBlobs } from '@/components/ui/blur-blobs';
-import ExamRotator from '@/components/landing/ExamRotator';
+import DayBuilder from '@/components/landing/DayBuilder';
+import PhoneSection from '@/components/landing/PhoneSection';
+import { DaysLeft, ExamCountdown } from '@/components/landing/ExamCountdown';
+import { useExamTarget } from '@/components/landing/useExamTarget';
 import { Link } from '@/lib/router';
 import { startNativeGoogleSignIn, supportsNativeGoogleSignIn } from '@/lib/nativeGoogleAuth';
 import { userAtom } from '@/store/atoms';
+import styles from './Landing.module.css';
 
 /**
- * Landing — single-screen StudyBuddy hero.
+ * Landing: loud and urgent, built around the visitor's own deadline.
  *
- * Reveal cadence:
- *   headline (200ms) → subcopy (400ms) → CTAs (500ms) → week-strip card (700ms)
- * Each element fades in and rises 16px over 700ms on `cubic-bezier(.16,1,.3,1)`.
- * The stagger runs out of DOM order on purpose — the headline lands first and
- * the preview card settles last, which is what makes the entrance feel unhurried.
+ * Design read: exam-prep landing for Indian entrance-exam aspirants, in a
+ * printed-timetable poster style. Dials ENERGY 3 / RHYTHM 3 / MOTION 3.
  *
- * The entrance is a CSS animation rather than a hydration-gated class flip, so
- * the hero is visible on first paint even if JS never runs.
+ * Section order follows the argument the page makes:
+ *   1. the deadline (a countdown from the date the visitor enters),
+ *   2. how the planner fits study into the day they actually have (scroll-pinned),
+ *   3. the phone, which is what eats the day (blue flood band),
+ *   4. the rest of the product, as a plain index,
+ *   5. the deadline again, with the sign-in.
  *
- * The previous long marketing page (HeroSection / FeaturesSection / StatsSection /
- * FAQSection) still exists under src/components/landing; it is just no longer
- * mounted here.
+ * Nothing on the page is a statistic or a testimonial. Example data is
+ * labelled as an example where it appears.
  */
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-
-/** Illustrative streak for the preview card: three days done, today active. */
-const PREVIEW_DAYS = [
-  { date: 16, state: 'done' },
-  { date: 17, state: 'done' },
-  { date: 18, state: 'done' },
-  { date: 19, state: 'today' },
-  { date: 20, state: 'idle' },
-  { date: 21, state: 'idle' },
-  { date: 22, state: 'idle' },
+const MORE = [
+  {
+    name: 'Focus timer',
+    body: 'Timed sessions, each one logged, so your week shows what you really did rather than what you meant to do.',
+  },
+  {
+    name: 'Study rooms',
+    body: 'Study with friends on one shared timer. Everyone starts together, so nobody is "just checking one thing".',
+  },
+  {
+    name: 'Reports',
+    body: 'Study hours, streaks and subject coverage, week by week.',
+  },
+  {
+    name: 'Goals',
+    body: 'A daily show-up check for each goal, and a streak that counts real days.',
+  },
+  {
+    name: 'Journal',
+    body: 'A dated log for what went wrong and what to redo. It saves as you type and takes images.',
+  },
+  {
+    name: 'Mentor',
+    body: 'Ask questions about your prep. Answers come from an AI model, so check them against your books.',
+  },
+  {
+    name: 'Widgets',
+    body: 'Today’s focus and your weekly goal on the Android home screen.',
+  },
 ] as const;
 
-const CELL_STATE: Record<(typeof PREVIEW_DAYS)[number]['state'], string> = {
-  done: 'border-transparent bg-brand text-on-accent',
-  today: 'border-hairline-accent-strong bg-brand-subtle text-brand',
-  idle: 'border-hairline bg-ink/[0.02] text-muted-ink',
-};
-
-export default function Landing() {
+function SignIn({ place }: { place: 'hero' | 'closing' }) {
   const user = useAtomValue(userAtom);
 
-  /**
-   * Props for a staggered element. `.reveal` is a pure CSS animation, so the
-   * entrance plays on first paint with no hydration dependency; the delay rides
-   * an inline custom property because Tailwind cannot scan dynamic class names.
-   */
-  const reveal = (delayMs: number, extra = '') => ({
-    className: `reveal ${extra}`.trim(),
-    style: { '--reveal-delay': `${delayMs}ms` } as CSSProperties,
-  });
+  if (user) {
+    return (
+      <Link
+        to="/dashboard"
+        className={`${styles.primary} flex min-h-14 w-full items-center justify-center rounded-md px-6 text-lg font-bold`}
+      >
+        Open my dashboard
+      </Link>
+    );
+  }
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-hidden bg-surface px-6 py-8 sm:py-12">
-      <BlurBlobs />
+    <div className="flex w-full flex-col gap-3">
+      {/* Full-page navigation on the web, because OAuth leaves the SPA.
+          In the Android app the click is intercepted so sign-in happens
+          in an in-app Custom Tab rather than an external Chrome tab. */}
+      <a
+        href="/api/auth/google"
+        onClick={(event) => {
+          if (!supportsNativeGoogleSignIn()) return;
+          event.preventDefault();
+          void startNativeGoogleSignIn();
+        }}
+        className={`${styles.primary} flex min-h-14 w-full items-center justify-center gap-3 rounded-md px-6 text-lg font-bold`}
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-white">
+          <GoogleMark />
+        </span>
+        {place === 'hero' ? 'Start my plan with Google' : 'Start today with Google'}
+      </a>
+      <Link
+        to="/auth"
+        className={`${styles.secondary} flex min-h-12 w-full items-center justify-center rounded-md px-6 text-base font-bold`}
+      >
+        Sign up with email
+      </Link>
+      <p className="text-sm text-[var(--ink-soft)]">
+        Have an account?{' '}
+        <Link to="/auth" className="font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--blue)]">
+          Log in
+        </Link>
+      </p>
+    </div>
+  );
+}
 
-      <div className="relative z-10 flex w-full max-w-[920px] flex-col items-center text-center">
-        {/* Week-strip preview — the product's core object, shown before any copy. */}
-        <div {...reveal(700, 'flex w-full justify-center')}>
-          <div className="w-3/4 max-w-[420px] rounded-2xl border border-hairline bg-ink/[0.02] p-4">
-            <div className="mb-3 h-5">
-              <ExamRotator />
-            </div>
+export default function Landing() {
+  const target = useExamTarget();
 
-            <div className="mb-[3px] grid grid-cols-7 gap-[3px]">
-              {WEEKDAYS.map((day) => (
-                <div key={day} className="py-0.5 text-center text-[9px] text-muted-ink">
-                  {day}
-                </div>
-              ))}
-            </div>
+  return (
+    <div className={`${styles.root} min-h-dvh`}>
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 pt-5 sm:px-8">
+        <Link to="/" className={`${styles.display} flex min-h-11 items-center text-3xl leading-none`} title="StudyBuddy home">
+          StudyBuddy
+        </Link>
+        <nav aria-label="Page" className="flex items-center gap-1 sm:gap-2">
+          <a href="#plan" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:underline sm:flex">
+            How it plans
+          </a>
+          <a href="#phone" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:underline sm:flex">
+            Phone blocking
+          </a>
+          <Link
+            to="/auth"
+            className={`${styles.secondary} flex min-h-11 items-center rounded-md px-4 text-sm font-bold`}
+          >
+            Log in
+          </Link>
+        </nav>
+      </header>
 
-            <div className="grid grid-cols-7 gap-[3px]">
-              {PREVIEW_DAYS.map((day) => (
-                <div
-                  key={day.date}
-                  className={`flex aspect-square items-center justify-center overflow-hidden rounded-[16.667%] border transition-all ${CELL_STATE[day.state]}`}
-                >
-                  <span className="text-[9px]">{day.date}</span>
-                </div>
-              ))}
+      <main id="top">
+        <section
+          aria-labelledby="hero-title"
+          className="mx-auto grid w-full max-w-6xl gap-10 px-5 pb-16 pt-8 sm:px-8 sm:pt-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:pb-24"
+        >
+          <ExamCountdown target={target} />
+
+          <div className="flex min-w-0 flex-col justify-end gap-6">
+            <h1 id="hero-title" className={`${styles.display} text-[clamp(2.8rem,9vw,5rem)]`}>
+              The date won&apos;t move. Your plan has to.
+            </h1>
+            <p className="max-w-[46ch] text-base leading-relaxed text-[var(--ink-soft)] sm:text-lg">
+              StudyBuddy is a study planner for JEE, NEET, UPSC and other entrance exams. It builds each day&apos;s
+              plan inside the hours you are free, times your focus sessions, and on Android it closes the Shorts
+              feed while you study.
+            </p>
+            <div className="max-w-[26rem]">
+              <SignIn place="hero" />
             </div>
           </div>
-        </div>
+        </section>
 
-        <h1
-          {...reveal(
-            200,
-            'mt-6 text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:mt-10 sm:text-[40px] lg:text-[48px]'
-          )}
-        >
-          Crack your biggest exam.
-        </h1>
+        <DayBuilder />
 
-        <p
-          {...reveal(
-            400,
-            'mt-4 text-[15px] tracking-[-0.01em] text-muted-ink sm:text-[17px]'
-          )}
+        <PhoneSection />
+
+        <section aria-labelledby="more-title" className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
+          <h2 id="more-title" className={`${styles.display} text-[clamp(2.4rem,7vw,4.5rem)]`}>
+            Also in StudyBuddy
+          </h2>
+          <ul className="mt-8 border-b-2 border-[var(--ink)]">
+            {MORE.map((item) => (
+              <li
+                key={item.name}
+                className="grid gap-2 border-t-2 border-[var(--ink)] py-5 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:items-baseline sm:gap-8"
+              >
+                <span className={`${styles.display} text-[clamp(2rem,5vw,3.25rem)]`}>{item.name}</span>
+                <span className="max-w-[52ch] text-base leading-relaxed text-[var(--ink-soft)] sm:text-lg">
+                  {item.body}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section
+          aria-labelledby="closing-title"
+          className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)]"
         >
-          StudyBuddy helps you show up every day.
+          <div className="mx-auto grid w-full max-w-6xl items-end gap-10 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className="min-w-0">
+              {target.status === 'ok' ? (
+                <>
+                  <DaysLeft target={target} size="closing" />
+                  <h2 id="closing-title" className={`${styles.display} mt-2 text-[clamp(2.4rem,7vw,4.5rem)]`}>
+                    days. Start with today.
+                  </h2>
+                </>
+              ) : (
+                <>
+                  <h2 id="closing-title" className={`${styles.display} text-[clamp(2.8rem,9vw,6rem)]`}>
+                    Every day before the exam is a day you can still use.
+                  </h2>
+                  <a
+                    href="#top"
+                    className="mt-5 inline-flex min-h-11 items-center font-bold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--blue)]"
+                  >
+                    Set your exam date at the top of the page
+                  </a>
+                </>
+              )}
+            </div>
+            <div className="max-w-[26rem]">
+              <SignIn place="closing" />
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <p className="text-[var(--ink-soft)]">
+          StudyBuddy is free to use. It does not sell subscriptions or in-app purchases.
         </p>
-
-        <div {...reveal(500, 'mt-6 w-full max-w-[340px] sm:mt-10')}>
-          {user ? (
-            <Link
-              to="/dashboard"
-              className="press flex w-full items-center justify-center gap-3 rounded-2xl bg-brand px-4 py-3.5 text-[15px] font-medium text-on-accent hover:brightness-110"
-            >
-              Open my dashboard
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-1">
+          {[
+            ['/about', 'About'],
+            ['/help', 'Help'],
+            ['/support', 'Support'],
+            ['/privacy', 'Privacy'],
+            ['/terms', 'Terms'],
+          ].map(([to, label]) => (
+            <Link key={to} to={to} className="flex min-h-11 items-center px-2 font-semibold hover:underline">
+              {label}
             </Link>
-          ) : (
-            <>
-              {/* Full-page navigation on the web, because OAuth leaves the SPA.
-                  In the Android app the click is intercepted so sign-in happens
-                  in an in-app Custom Tab rather than an external Chrome tab. */}
-              <a
-                href="/api/auth/google"
-                onClick={(event) => {
-                  if (!supportsNativeGoogleSignIn()) return;
-                  event.preventDefault();
-                  void startNativeGoogleSignIn();
-                }}
-                className="press flex w-full items-center justify-center gap-3 rounded-2xl border border-hairline bg-surface px-4 py-3.5 text-[15px] font-medium text-ink hover:bg-ink/[0.03]"
-              >
-                <GoogleMark />
-                Continue with Google
-              </a>
-
-              <div className="my-4 flex items-center gap-3">
-                <span className="h-px flex-1 bg-hairline" />
-                <span className="text-[13px] text-muted-ink">or</span>
-                <span className="h-px flex-1 bg-hairline" />
-              </div>
-
-              <Link
-                to="/auth"
-                className="press flex w-full items-center justify-center gap-3 rounded-2xl bg-brand px-4 py-3.5 text-[15px] font-medium text-on-accent hover:brightness-110"
-              >
-                Continue
-              </Link>
-
-              <p className="mt-6 text-[13px] text-muted-ink">
-                Already have an account?{' '}
-                <Link to="/auth" className="text-brand underline-offset-4 hover:underline">
-                  Log in
-                </Link>
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-
-      <footer className="relative z-10 mt-12 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-muted-ink">
-        <span>StudyBuddy</span>
-        <span aria-hidden="true">·</span>
-        <Link to="/privacy" className="hover:text-ink">
-          Privacy
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link to="/terms" className="hover:text-ink">
-          Terms
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link to="/support" className="hover:text-ink">
-          Support
-        </Link>
+          ))}
+        </nav>
       </footer>
-    </main>
+    </div>
   );
 }
 
