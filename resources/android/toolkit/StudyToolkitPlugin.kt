@@ -1,5 +1,6 @@
 package `in`.satym.studybuddy.toolkit
 
+import android.content.Intent
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -11,6 +12,10 @@ import `in`.satym.studybuddy.digitaldiscipline.DigitalDisciplineDatabase
 import `in`.satym.studybuddy.digitaldiscipline.DigitalDisciplinePreferences
 import `in`.satym.studybuddy.digitaldiscipline.FocusState
 import `in`.satym.studybuddy.focuslauncher.FocusLauncher
+import `in`.satym.studybuddy.guard.GuardSettingsActivity
+import `in`.satym.studybuddy.guard.NotificationGuardService
+import `in`.satym.studybuddy.guard.NotificationInboxNotifier
+import `in`.satym.studybuddy.guard.NotificationInboxStore
 import `in`.satym.studybuddy.nudges.FocusNudges
 import `in`.satym.studybuddy.nudges.StudyReminders
 import `in`.satym.studybuddy.shortsblock.AppRule
@@ -731,6 +736,159 @@ class StudyToolkitPlugin : Plugin() {
         }
     }
 
+    /**
+     * Open Scroll Guard's own screen.
+     *
+     * Scroll Guard is deliberately native: its pause has to appear over the feed app
+     * while StudyBuddy's WebView is not running at all, and the accessibility-service
+     * entry point launches the same screen. This method exists so the settings page can
+     * also reach it, rather than leaving it discoverable only from a launcher shortcut.
+     */
+    @PluginMethod
+    fun openGuardSettings(call: PluginCall) = asynchronous(call) {
+        val opened = runCatching {
+            val activity = getActivity()
+            activity.runOnUiThread {
+                runCatching { activity.startActivity(Intent(activity, GuardSettingsActivity::class.java)) }
+            }
+            true
+        }.getOrElse {
+            runCatching {
+                getContext().startActivity(
+                    Intent(getContext(), GuardSettingsActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            }.getOrDefault(false)
+        }
+
+        JSObject().apply { put("opened", opened) }
+    }
+
+    // ---------------------------------------------------------- notification inbox
+
+    private fun notificationInboxJson(): JSObject {
+        val context = getContext()
+        val settings = NotificationInboxStore.settings(context)
+        val summary = NotificationInboxStore.summary(context)
+        return JSObject().apply {
+            put("enabled", settings.enabled)
+            put("onlyDuringFocus", settings.onlyDuringFocus)
+            put("retentionDays", settings.retentionDays)
+            put("blockedPackages", JSArray(settings.blockedPackages.sorted()))
+            put("permissionGranted", NotificationGuardService.isAccessGranted(context))
+            put("blockedToday", summary.today)
+            put("totalItems", summary.total)
+            put("maxItems", NotificationInboxStore.MAX_ITEMS)
+            put("maxBlockedPackages", NotificationInboxStore.MAX_BLOCKED_PACKAGES)
+            put("minRetentionDays", NotificationInboxStore.MIN_RETENTION_DAYS)
+            put("maxRetentionDays", NotificationInboxStore.MAX_RETENTION_DAYS)
+            put("suggestedPackages", JSArray(NotificationInboxStore.SUGGESTED_PACKAGES.sorted()))
+        }
+    }
+
+    @PluginMethod
+    fun getNotificationInbox(call: PluginCall) = asynchronous(call) { notificationInboxJson() }
+
+    @PluginMethod
+    fun setNotificationInboxEnabled(call: PluginCall) = asynchronous(call) {
+        val enabled = call.getBoolean("enabled") ?: throw IllegalArgumentException("enabled is required.")
+        NotificationInboxStore.setEnabled(getContext(), enabled)
+        // Turning holding off should also remove the "waiting" count from the shade.
+        // Items already in the inbox stay readable until the user clears them or they
+        // age out; only new captures stop.
+        if (!enabled) NotificationInboxNotifier.cancel(getContext())
+        notificationInboxJson()
+    }
+
+    @PluginMethod
+    fun setNotificationInboxBlockedApps(call: PluginCall) = asynchronous(call) {
+        NotificationInboxStore.setBlockedPackages(
+            getContext(),
+            validatedPackages(call, "blockedPackages").toSet()
+        )
+        notificationInboxJson()
+    }
+
+    @PluginMethod
+    fun setNotificationInboxSettings(call: PluginCall) = asynchronous(call) {
+        val context = getContext()
+        val onlyDuringFocus = call.getBoolean("onlyDuringFocus")
+        val retentionDays = call.getInt("retentionDays")
+        if (onlyDuringFocus != null) {
+            NotificationInboxStore.setOnlyDuringFocus(context, onlyDuringFocus)
+        }
+        if (retentionDays != null) {
+            require(retentionDays in NotificationInboxStore.MIN_RETENTION_DAYS..NotificationInboxStore.MAX_RETENTION_DAYS) {
+                "The inbox keeps items for ${NotificationInboxStore.MIN_RETENTION_DAYS} to ${NotificationInboxStore.MAX_RETENTION_DAYS} days."
+            }
+            NotificationInboxStore.setRetentionDays(context, retentionDays)
+            // Lowering the window can empty the inbox; the summary would otherwise
+            // keep advertising items that no longer exist.
+            if (NotificationInboxStore.summary(context).total == 0) {
+                NotificationInboxNotifier.cancel(context)
+            }
+        }
+        notificationInboxJson()
+    }
+
+    @PluginMethod
+    fun getNotificationInboxItems(call: PluginCall) = asynchronous(call) {
+        val requested = call.getInt("limit") ?: DEFAULT_INBOX_LIMIT
+        val limit = requested.coerceIn(1, NotificationInboxStore.MAX_ITEMS)
+        val items = JSArray()
+        NotificationInboxStore.items(getContext()).take(limit).forEach { item ->
+            items.put(JSObject().apply {
+                put("id", item.id)
+                put("packageName", item.packageName)
+                put("appLabel", item.appLabel)
+                put("title", item.title)
+                put("text", item.text)
+                item.channelId?.let { put("channelId", it) }
+                item.channelName?.let { put("channelName", it) }
+                put("postedAt", item.postedAt)
+            })
+        }
+        JSObject().apply { put("items", items) }
+    }
+
+    @PluginMethod
+    fun deleteNotificationInboxItem(call: PluginCall) = asynchronous(call) {
+        val id = (call.getString("id") ?: "").trim()
+        require(id.isNotEmpty() && id.length <= MAX_INBOX_ID_LENGTH) {
+            "A valid inbox item id is required."
+        }
+        NotificationInboxStore.delete(getContext(), id)
+        if (NotificationInboxStore.summary(getContext()).total == 0) {
+            NotificationInboxNotifier.cancel(getContext())
+        }
+        notificationInboxJson()
+    }
+
+    @PluginMethod
+    fun clearNotificationInbox(call: PluginCall) = asynchronous(call) {
+        NotificationInboxStore.clear(getContext())
+        NotificationInboxNotifier.cancel(getContext())
+        notificationInboxJson()
+    }
+
+    @PluginMethod
+    fun openNotificationAccessSettings(call: PluginCall) = asynchronous(call) {
+        val opened = runCatching {
+            val activity = getActivity()
+            activity.runOnUiThread {
+                runCatching { activity.startActivity(NotificationGuardService.accessSettingsIntent()) }
+            }
+            true
+        }.getOrElse {
+            runCatching {
+                getContext().startActivity(NotificationGuardService.accessSettingsIntent())
+                true
+            }.getOrDefault(false)
+        }
+        JSObject().apply { put("opened", opened) }
+    }
+
     private companion object {
         const val DEFAULT_VOLUME = 0.7f
         const val MIN_MINUTES = 1
@@ -743,6 +901,8 @@ class StudyToolkitPlugin : Plugin() {
         const val MAX_APP_RULES = 50
         const val MAX_RULE_WINDOWS = 6
         const val MAX_DAILY_LIMIT_MINUTES = 1440
+        const val DEFAULT_INBOX_LIMIT = 100
+        const val MAX_INBOX_ID_LENGTH = 512
         const val MAX_ID_LENGTH = 64
         const val MAX_LABEL_LENGTH = 60
         val PACKAGE_PATTERN = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
