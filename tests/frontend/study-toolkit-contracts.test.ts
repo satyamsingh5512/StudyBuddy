@@ -15,7 +15,7 @@ const exists = async (relative: string): Promise<boolean> => {
 };
 
 /**
- * The study toolkit is five native feature packages plus one Capacitor facade, and
+ * The study toolkit is a set of native feature packages plus one Capacitor facade, and
  * none of it can be exercised on this machine: there is no emulator, and a Gradle
  * build is out of reach. These are therefore source-level contracts on the parts
  * that are easy to break silently — a component that stops being declared, a
@@ -29,6 +29,7 @@ const NATIVE_PACKAGES = [
   'shortsblock',
   'focuslauncher',
   'activeblocks',
+  'guard',
   'toolkit',
 ];
 
@@ -65,6 +66,9 @@ test('every native toolkit package and its key classes are present', async () =>
     'resources/android/activeblocks/values/studybuddy_activeblocks_strings.xml',
     'resources/android/focuslauncher/FocusLauncher.kt',
     'resources/android/focuslauncher/FocusLauncherActivity.kt',
+    'resources/android/guard/NotificationGuardService.kt',
+    'resources/android/guard/NotificationInboxPolicy.kt',
+    'resources/android/guard/NotificationInboxStore.kt',
     'resources/android/toolkit/StudyToolkitPlugin.kt',
     'resources/android/toolkit/PermissionCoach.kt',
     'resources/android/toolkit/values/studybuddy_toolkit_strings.xml',
