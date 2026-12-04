@@ -96,7 +96,10 @@ class DigitalDisciplinePreferences(private val context: Context) {
         val data = context.digitalDisciplineDataStore.data.first()
         mapOf(
             "usageAnalytics" to (data[usageAnalytics] ?: false),
-            "antiDoomscroll" to (data[antiDoomscroll] ?: false),
+            // "Anti-doomscroll" used to be a separate stored flag that nothing read,
+            // so switching it on did nothing. It now reports the one switch that
+            // actually runs the intervention service.
+            "antiDoomscroll" to (data[consumerMonitoring] ?: false),
             "strictFocus" to (data[strictFocus] ?: false),
             "hardcoreFocus" to (data[hardcoreFocus] ?: false),
             "studyRoomFocus" to (data[studyRoomFocus] ?: false),
@@ -111,7 +114,7 @@ class DigitalDisciplinePreferences(private val context: Context) {
     fun setFeatureFlags(values: Map<String, Boolean>) = runBlocking {
         context.digitalDisciplineDataStore.edit { prefs ->
             values["usageAnalytics"]?.let { prefs[usageAnalytics] = it }
-            values["antiDoomscroll"]?.let { prefs[antiDoomscroll] = it }
+            values["antiDoomscroll"]?.let { prefs[antiDoomscroll] = it; prefs[consumerMonitoring] = it }
             values["strictFocus"]?.let { prefs[strictFocus] = it }
             values["hardcoreFocus"]?.let { prefs[hardcoreFocus] = it }
             values["studyRoomFocus"]?.let { prefs[studyRoomFocus] = it }
