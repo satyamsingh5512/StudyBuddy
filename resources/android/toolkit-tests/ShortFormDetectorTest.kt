@@ -24,6 +24,7 @@ class ShortFormDetectorTest {
         override val viewIdResourceName: String? = null,
         override val text: CharSequence? = null,
         override val contentDescription: CharSequence? = null,
+        override val isSelected: Boolean = false,
         private val children: List<FakeNode> = emptyList()
     ) : AccessibilityNodeView {
         var recycled = 0
@@ -63,9 +64,43 @@ class ShortFormDetectorTest {
     }
 
     @Test
-    fun `youtube shorts tab label is detected by text`() {
-        val tree = FakeNode(children = listOf(FakeNode(text = "Shorts")))
+    fun `youtube home with the shorts tab visible but not selected is left alone`() {
+        // This was the defect: the "Shorts" button sits in the bottom bar on every
+        // YouTube screen, so matching its label blocked the whole app.
+        val tree = FakeNode(
+            children = listOf(
+                FakeNode(viewIdResourceName = "com.google.android.youtube:id/results"),
+                FakeNode(text = "Home", isSelected = true),
+                FakeNode(text = "Shorts", contentDescription = "Shorts"),
+                FakeNode(text = "Subscriptions")
+            )
+        )
+        assertFalse(ShortFormDetector.detect(tree, YOUTUBE, allOn))
+    }
+
+    @Test
+    fun `youtube shorts tab is detected when it is the selected tab`() {
+        val tree = FakeNode(children = listOf(FakeNode(contentDescription = "Shorts", isSelected = true)))
         assertTrue(ShortFormDetector.detect(tree, YOUTUBE, allOn))
+    }
+
+    @Test
+    fun `instagram home with the reels tab visible is left alone`() {
+        val tree = FakeNode(
+            children = listOf(
+                FakeNode(viewIdResourceName = "com.instagram.android:id/feed_tab", isSelected = true),
+                FakeNode(viewIdResourceName = "com.instagram.android:id/clips_tab", contentDescription = "Reels")
+            )
+        )
+        assertFalse(ShortFormDetector.detect(tree, INSTAGRAM, allOn))
+    }
+
+    @Test
+    fun `instagram reels tab is detected when selected`() {
+        val tree = FakeNode(
+            children = listOf(FakeNode(viewIdResourceName = "com.instagram.android:id/clips_tab", isSelected = true))
+        )
+        assertTrue(ShortFormDetector.detect(tree, INSTAGRAM, allOn))
     }
 
     @Test
