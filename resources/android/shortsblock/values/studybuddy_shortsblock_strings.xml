@@ -18,6 +18,7 @@
     </string>
 
     <!-- Intervention Activity -->
+    <string name="studybuddy_shortsblock_chip">SCROLL GUARD</string>
     <string name="studybuddy_shortsblock_generic">That feed was closed.</string>
     <string name="studybuddy_shortsblock_shorts_closed">%1$s was closed.</string>
     <string name="studybuddy_shortsblock_app_blocked">%1$s is blocked during focus.</string>
