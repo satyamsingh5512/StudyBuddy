@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Shown after a feed or app has been closed. Same calm dark palette as Scroll Guard
+     (literal hex: cross-file @color references did not link reliably here, see AGENTS.md). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F5F5"
+    android:background="#FF0E1116"
     android:gravity="center"
     android:orientation="vertical"
     android:padding="24dp">
@@ -12,57 +14,70 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:background="#FFFFFF"
-        android:elevation="4dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/studybuddy_shortsblock_card"
         android:orientation="vertical"
         android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/studybuddy_shortsblock_chip"
+            android:paddingStart="10dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="4dp"
+            android:text="@string/studybuddy_shortsblock_chip"
+            android:textColor="#FF8EA6FF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/studybuddy_shortsblock_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:gravity="center"
             android:text="@string/studybuddy_shortsblock_generic"
-            android:textColor="#212121"
-            android:textSize="18sp"
+            android:textColor="#FFF3F5F8"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/studybuddy_shortsblock_stats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:gravity="center"
-            android:textColor="#616161"
+            android:textColor="#FF9AA4B2"
             android:textSize="14sp" />
 
-        <LinearLayout
+        <Button
+            android:id="@+id/studybuddy_shortsblock_back_to_study"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:orientation="horizontal">
+            android:background="@drawable/studybuddy_shortsblock_primary"
+            android:minHeight="52dp"
+            android:stateListAnimator="@null"
+            android:text="@string/studybuddy_shortsblock_back_to_study"
+            android:textAllCaps="false"
+            android:textColor="#FF0E1116"
+            android:textSize="16sp" />
 
-            <Button
-                android:id="@+id/studybuddy_shortsblock_back_to_study"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:backgroundTint="#4CAF50"
-                android:text="@string/studybuddy_shortsblock_back_to_study"
-                android:textColor="#FFFFFF" />
-
-            <Button
-                android:id="@+id/studybuddy_shortsblock_close"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:backgroundTint="#9E9E9E"
-                android:text="@string/studybuddy_shortsblock_close"
-                android:textColor="#FFFFFF" />
-        </LinearLayout>
+        <Button
+            android:id="@+id/studybuddy_shortsblock_close"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/studybuddy_shortsblock_secondary"
+            android:minHeight="52dp"
+            android:stateListAnimator="@null"
+            android:text="@string/studybuddy_shortsblock_close"
+            android:textAllCaps="false"
+            android:textColor="#FFF3F5F8"
+            android:textSize="16sp" />
     </LinearLayout>
 </LinearLayout>
