@@ -206,7 +206,7 @@ export default function News() {
           <Input
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
-            placeholder={`Search ${examType} news — e.g. "2022 cutoff trends" or "expected 2027 exam dates"`}
+            placeholder={`Search ${examType} news, e.g. "2022 cutoff trends" or "expected 2027 exam dates"`}
             aria-label="Search exam news"
             className="pl-9"
           />
@@ -292,7 +292,7 @@ export default function News() {
               <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-3" />
               <p className="text-destructive font-medium">
                 {feedError.message?.includes('rate limit') || feedError.message?.includes('429') || feedError.message?.includes('quota')
-                  ? '⏳ AI is busy — too many requests. Please wait a minute and try again.'
+                  ? '⏳ AI is busy: too many requests. Please wait a minute and try again.'
                   : feedError.message || 'Failed to load news.'}
               </p>
               <Button onClick={isSearching ? () => refetchSearch() : handleRefresh} variant="destructive" className="mt-4">
