@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 
 const PROMPT_SUGGESTIONS = [
   'Create a full-day DSA practice schedule. I have Arrays, Binary Trees, and Dynamic Programming to cover.',
-  'Plan my JEE revision for today — Physics (Mechanics), Chemistry (Organic), Maths (Integration).',
+  'Plan my JEE revision for today: Physics (Mechanics), Chemistry (Organic), Maths (Integration).',
   'I have 4 hours free. Give me a UPSC GS schedule covering Polity, History, and Current Affairs.',
   'Schedule a mix of NEET subjects: Biology (Genetics), Chemistry (p-block), Physics (Optics).',
   'I have a mock test tomorrow. Create a high-intensity revision plan for today.',
@@ -119,7 +119,7 @@ export default function AIScheduleGenerator({ onGenerated, selectedDate }: AISch
     if (!prompt.trim()) {
       toast({
         title: 'Describe what to plan first',
-        description: 'Add a few details — subjects, available hours, breaks.',
+        description: 'Add a few details: subjects, available hours, breaks.',
         variant: 'destructive',
       });
       textareaRef.current?.focus();
@@ -154,7 +154,7 @@ export default function AIScheduleGenerator({ onGenerated, selectedDate }: AISch
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold leading-tight">Create study plan</h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Describe your day — AI builds a time-blocked schedule.
+              Describe your day. AI builds a time-blocked schedule.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export default function AIScheduleGenerator({ onGenerated, selectedDate }: AISch
                   void handleGenerate();
                 }
               }}
-              placeholder={`For ${formatDate(selectedDate)} — subjects, topics, free hours, breaks…
+              placeholder={`For ${formatDate(selectedDate)}: subjects, topics, free hours, breaks…
 
 Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, short break every 90 min."`}
               rows={5}
@@ -349,7 +349,7 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
                         >
                           <button
                             onClick={() => loadIntoEditor(entry)}
-                            title="Load into editor — review and edit before generating"
+                            title="Load into editor to review and edit before generating"
                             className="min-w-0 flex-1 text-left"
                           >
                             <span className="line-clamp-2 text-xs leading-relaxed text-foreground">
@@ -397,7 +397,7 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
                     </button>
                   )}
                   <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/80">
-                    Selecting a prompt loads it into the editor above — edit it freely, then press
+                    Selecting a prompt loads it into the editor above. Edit it freely, then press
                     Generate. Nothing runs until you confirm.
                   </p>
                 </>
