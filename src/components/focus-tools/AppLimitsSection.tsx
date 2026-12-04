@@ -103,7 +103,7 @@ export const AppLimitsSection = memo(function AppLimitsSection({
     >
       <p className="text-sm text-muted-foreground">
         Give an app a daily budget, or hours it is closed regardless of how much you have used it.
-        Reaching a limit sends you to the home screen — nothing is uninstalled or hidden, and you
+        Reaching a limit sends you to the home screen. Nothing is uninstalled or hidden, and you
         can always change the rule here.
       </p>
       {!nativeAvailable ? (
