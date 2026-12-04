@@ -208,7 +208,7 @@ export default function StudyTimer() {
       }
       toast({
         title: 'Session saved offline',
-        description: 'Stored on this device — will sync when connection is restored',
+        description: 'Stored on this device. It will sync when the connection is restored',
       });
     }
   }, [setUser, toast, selectedSubject]);
@@ -409,7 +409,7 @@ export default function StudyTimer() {
     toast({
       title: 'Timer duration updated',
       description: tempUnlimitedTimer
-        ? 'Unlimited mode enabled — the timer will count up with no cap.'
+        ? 'Unlimited mode enabled. The timer will count up with no cap.'
         : `Pomodoro set to ${clamped} minutes`,
     });
   };
