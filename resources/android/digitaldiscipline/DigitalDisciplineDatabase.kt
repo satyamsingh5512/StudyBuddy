@@ -270,6 +270,7 @@ interface DigitalDisciplineDao {
     @Query("SELECT * FROM focus_sessions WHERE id = :sessionId LIMIT 1") fun focus(sessionId: String): FocusSessionEntity?
     @Query("SELECT * FROM focus_sessions WHERE userId = :userId AND startedWallClockMs >= :fromMs") fun focusSince(userId: String, fromMs: Long): List<FocusSessionEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) fun upsertProtectedApps(apps: List<ProtectedAppEntity>)
+    @Query("DELETE FROM protected_apps WHERE userId = :userId") fun deleteProtectedApps(userId: String)
     @Query("SELECT * FROM protected_apps WHERE userId = :userId ORDER BY displayName COLLATE NOCASE") fun protectedApps(userId: String): List<ProtectedAppEntity>
     @Query("SELECT * FROM protected_apps WHERE userId = :userId AND packageName = :packageName LIMIT 1") fun protectedApp(userId: String, packageName: String): ProtectedAppEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) fun upsertRules(rules: List<DoomscrollRuleEntity>)
