@@ -427,7 +427,11 @@ func GenerateSchedule(c *fiber.Ctx) error {
 	_ = availCol.FindOne(availabilityCtx, bson.M{"userId": user.ID}).Decode(&avail)
 	availabilityCancel()
 
-	availContext := buildAvailabilityContext(avail)
+	weekday := int(now.Weekday())
+	if planned, err := time.ParseInLocation("2006-01-02", body.Date, loc); err == nil {
+		weekday = int(planned.Weekday())
+	}
+	availContext := buildAvailabilityContext(avail, weekday)
 
 	// Build the AI prompt — concise and strict to work with smaller free models
 	systemPrompt := fmt.Sprintf(`You are a study schedule planner. Output ONLY a raw JSON array, nothing else.
@@ -465,6 +469,14 @@ Rules: 6-10 blocks, no overlaps, include breaks, 24-hour zero-padded time format
 	if len(scheduleItems) == 0 {
 		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{
 			"error": "The AI only returned time blocks that have already passed. Please try again.",
+		})
+	}
+	// Availability is enforced here too: the model is told about it, but a
+	// saved busy slot must never end up with a study block on top of it.
+	scheduleItems = fitToAvailability(scheduleItems, availabilityForDay(avail, weekday))
+	if len(scheduleItems) == 0 {
+		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{
+			"error": "None of the suggested blocks fit your availability for that day. Check your free hours, or try again.",
 		})
 	}
 
@@ -579,41 +591,163 @@ func syncScheduleToTodos(ctx context.Context, userID primitive.ObjectID, date st
 	}
 }
 
-// buildAvailabilityContext converts availability model to a human-readable string for the prompt.
-func buildAvailabilityContext(avail models.Availability) string {
-	if len(avail.FreeBlocks) == 0 && avail.WakeTime == "" {
-		return "No specific availability configured. Assume standard 8AM-10PM schedule."
+// dayWindow is one clock interval in minutes from local midnight.
+type dayWindow struct {
+	start, end int
+	label      string
+}
+
+// dayAvailability is the part of the weekly blueprint that applies to one date.
+type dayAvailability struct {
+	configured bool
+	wake       int // minutes; the planning day starts here
+	sleep      int // minutes; the planning day ends here
+	free       []dayWindow
+	busy       []dayWindow
+}
+
+// availabilityForDay extracts the wake/sleep bounds, free windows and busy
+// slots for weekday (0=Sunday). A config with only busy slots still counts as
+// configured: those are exactly the hours the planner must avoid.
+func availabilityForDay(avail models.Availability, weekday int) dayAvailability {
+	day := dayAvailability{wake: 8 * 60, sleep: 22 * 60}
+	if wake, ok := parseClockMinutes(avail.WakeTime); ok {
+		day.wake = wake
+		day.configured = true
 	}
-	result := ""
-	if avail.WakeTime != "" {
-		result += fmt.Sprintf("Wake at %s, Sleep at %s. ", avail.WakeTime, avail.SleepTime)
+	if sleep, ok := parseClockMinutes(avail.SleepTime); ok {
+		day.sleep = sleep
+		day.configured = true
+	}
+	// A sleep time at or before waking (e.g. 01:00) means after midnight; the
+	// plan for this date simply runs to the end of the day.
+	if day.sleep <= day.wake {
+		day.sleep = 24 * 60
+	}
+	collect := func(blocks []models.TimeBlock) []dayWindow {
+		out := []dayWindow{}
+		for _, b := range blocks {
+			if b.DayOfWeek != weekday {
+				continue
+			}
+			start, okStart := parseClockMinutes(b.StartTime)
+			end, okEnd := parseClockMinutes(b.EndTime)
+			if !okStart || !okEnd || end <= start {
+				continue
+			}
+			out = append(out, dayWindow{start: start, end: end, label: strings.TrimSpace(b.Label)})
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].start < out[j].start })
+		return out
+	}
+	day.free = collect(avail.FreeBlocks)
+	day.busy = collect(avail.BlockedSlots)
+	if len(avail.FreeBlocks) > 0 || len(avail.BlockedSlots) > 0 {
+		day.configured = true
+	}
+	return day
+}
+
+// buildAvailabilityContext describes, for the prompt, only the date being
+// planned. Sending the whole week made the model mix up days, so a busy slot
+// on Monday could be ignored on a Monday plan while Tuesday's hours were used.
+func buildAvailabilityContext(avail models.Availability, weekday int) string {
+	day := availabilityForDay(avail, weekday)
+	if !day.configured {
+		return "No availability configured. Plan between 08:00 and 22:00."
 	}
 	days := []string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
-	if len(avail.FreeBlocks) > 0 {
-		result += "Available windows: "
-		for _, b := range avail.FreeBlocks {
-			d := "Day"
-			if b.DayOfWeek >= 0 && b.DayOfWeek <= 6 {
-				d = days[b.DayOfWeek]
-			}
-			result += fmt.Sprintf("%s %s-%s, ", d, b.StartTime, b.EndTime)
-		}
+	name := "this day"
+	if weekday >= 0 && weekday <= 6 {
+		name = days[weekday]
 	}
-	if len(avail.BlockedSlots) > 0 {
-		result += "Blocked/busy: "
-		for _, b := range avail.BlockedSlots {
-			d := "Day"
-			if b.DayOfWeek >= 0 && b.DayOfWeek <= 6 {
-				d = days[b.DayOfWeek]
+	var b strings.Builder
+	fmt.Fprintf(&b, "The date is a %s. Schedule only between %s and %s.", name, formatClockMinutes(day.wake), formatClockMinutes(day.sleep))
+	if len(day.free) > 0 {
+		b.WriteString(" Study blocks must fall inside these free windows only: ")
+		for i, w := range day.free {
+			if i > 0 {
+				b.WriteString(", ")
 			}
-			lbl := b.Label
-			if lbl == "" {
-				lbl = "busy"
-			}
-			result += fmt.Sprintf("%s %s-%s (%s), ", d, b.StartTime, b.EndTime, lbl)
+			fmt.Fprintf(&b, "%s-%s", formatClockMinutes(w.start), formatClockMinutes(w.end))
 		}
+		b.WriteString(".")
 	}
-	return result
+	if len(day.busy) > 0 {
+		b.WriteString(" The user is busy at these times, so place nothing there: ")
+		for i, w := range day.busy {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			label := w.label
+			if label == "" {
+				label = "busy"
+			}
+			fmt.Fprintf(&b, "%s-%s (%s)", formatClockMinutes(w.start), formatClockMinutes(w.end), label)
+		}
+		b.WriteString(".")
+	}
+	return b.String()
+}
+
+// minimumBlockMinutes drops slivers left behind after trimming.
+const minimumBlockMinutes = 10
+
+// fitToAvailability enforces the user's availability on what the model
+// returned, instead of trusting it to follow the prompt. Each block is
+// clipped to wake/sleep, to the free window it overlaps most (when the day
+// has free windows), and cut around busy slots, keeping the longest piece.
+// Items must already be normalised to "HH:MM" by normalizeScheduleItems.
+func fitToAvailability(items []models.ScheduleItem, day dayAvailability) []models.ScheduleItem {
+	if !day.configured {
+		return items
+	}
+	kept := make([]models.ScheduleItem, 0, len(items))
+	for _, item := range items {
+		start, okStart := parseClockMinutes(item.StartTime)
+		end, okEnd := parseClockMinutes(item.EndTime)
+		if !okStart || !okEnd {
+			continue
+		}
+		if start < day.wake {
+			start = day.wake
+		}
+		if end > day.sleep {
+			end = day.sleep
+		}
+		if len(day.free) > 0 {
+			best, bestOverlap := dayWindow{}, 0
+			for _, w := range day.free {
+				overlap := min(end, w.end) - max(start, w.start)
+				if overlap > bestOverlap {
+					best, bestOverlap = w, overlap
+				}
+			}
+			if bestOverlap <= 0 {
+				continue
+			}
+			start, end = max(start, best.start), min(end, best.end)
+		}
+		for _, busy := range day.busy {
+			if busy.end <= start || busy.start >= end {
+				continue
+			}
+			before := busy.start - start
+			after := end - busy.end
+			if before >= after {
+				end = busy.start
+			} else {
+				start = busy.end
+			}
+		}
+		if end-start < minimumBlockMinutes {
+			continue
+		}
+		item.StartTime = formatClockMinutes(start)
+		item.EndTime = formatClockMinutes(end)
+		kept = append(kept, item)
+	}
+	return kept
 }
 
 // callGemini generates schedule items using whatever AI provider is configured.
