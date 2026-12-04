@@ -475,7 +475,7 @@ export default function StudyRoom({ roomId }: { roomId: string }) {
                   </>
                 ) : (
                   <p className="self-center text-xs text-muted-foreground">
-                    Declare your goal now — you can report the outcome once the timer starts.
+                    Declare your goal now. You can report the outcome once the timer starts.
                   </p>
                 )}
               </div>
