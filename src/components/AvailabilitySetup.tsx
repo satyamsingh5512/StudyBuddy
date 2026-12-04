@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Clock, Plus, Trash2, Check, Sunrise, Moon, Copy, AlertCircle } from 'lucide-react';
 import { GlassModal } from '@/components/dashboard/glass/GlassModal';
@@ -320,6 +320,14 @@ export default function AvailabilitySetup({ open, onOpenChange, initialData, onS
         : emptyWeek()
     );
   }, [initialData]);
+
+  // The editor stays mounted while closed, so its useState initialisers ran
+  // before the saved availability had loaded. Without this, reopening it showed
+  // an empty week and saving wiped what the planner was using. Reload the saved
+  // copy every time it opens.
+  useEffect(() => {
+    if (open) resetToInitial();
+  }, [open, resetToInitial]);
 
   // ── Slot operations ──
 
