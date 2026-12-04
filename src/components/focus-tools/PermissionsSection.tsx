@@ -15,7 +15,7 @@ import { SECTION_MIN_BODY, ToolSection, type SectionProps } from './shared';
 const PERMISSION_LABELS: Record<ToolkitPermissionKey, { title: string; why: string }> = {
   notifications: {
     title: 'Notifications',
-    why: 'Every tool here reports back through a notification — reminders, Zen changes, and the sound controls.',
+    why: 'Every tool here reports back through a notification: reminders, Zen changes, and the sound controls.',
   },
   exactAlarms: {
     title: 'Alarms and reminders',
