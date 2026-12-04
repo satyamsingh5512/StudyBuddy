@@ -1,28 +1,75 @@
+# Render Blueprint for the StudyBuddy Go API (free instance).
+#
+# Topology: the browser and the APK only ever talk to https://sbd.satym.in
+# (Vercel). Next.js proxies /api/* to BACKEND_API_URL, so this service is never
+# called directly by users and the session cookie stays first-party.
+# After the first deploy, set on Vercel:
+#   BACKEND_API_URL=https://<this service>.onrender.com/api
+#
+# Free-instance limits that matter here:
+# - Spins down after 15 min without traffic; the next request waits ~1 min.
+#   keepalive-worker/ (Cloudflare cron) pings /api/health/live every minute;
+#   .github/workflows/keep-alive.yml is a 5-minute backup.
+#   One always-on service uses ~744 of the 750 free instance hours a month,
+#   so do not run a second free service in the same workspace with keep-alive.
+# - Outbound SMTP (ports 25/465/587) is blocked, so the ZeptoMail SMTP fallback
+#   cannot send. OTP email must go through Resend (HTTPS API).
+# - No persistent disk. The API keeps nothing on local disk; state is in
+#   MongoDB Atlas and Redis.
 services:
   - type: web
     name: studybuddy-go-backend
-    env: go
+    runtime: go
+    plan: free
+    # Closest Render region to the Vercel bom1 edge serving most users.
+    region: singapore
+    # Also limits auto-deploys to commits that touch backend/.
     rootDir: backend
-    # -s -w drops the symbol table and DWARF data, which shrinks the uploaded
-    # binary and speeds up instance start.
+    # -s -w drops the symbol table and DWARF data, which shrinks the binary and
+    # speeds up instance start after a spin-down.
     buildCommand: go build -trimpath -ldflags="-s -w" -o studybuddy-api .
     startCommand: ./studybuddy-api
-    # Deploys go live as soon as the process answers. Render requires a response
-    # within five seconds, so this must not depend on MongoDB round trips.
+    # Render injects PORT (default 10000); main.go reads it. Deploys go live once
+    # this answers, and it must not depend on MongoDB round trips.
     # Use /api/health/ready for database-backed readiness monitoring.
     healthCheckPath: /api/health/live
     envVars:
-      - key: PORT
-        value: 8080
       - key: NODE_ENV
         value: production
+      - key: CLIENT_URL
+        value: https://sbd.satym.in
+      - key: NEXT_PUBLIC_APP_URL
+        value: https://sbd.satym.in
+      - key: ALLOWED_ORIGINS
+        value: https://sbd.satym.in
+      # Google returns through the Vercel /api proxy so the cookie stays first-party.
+      - key: GOOGLE_CALLBACK_URL
+        value: https://sbd.satym.in/api/auth/google/callback
+      - key: OPENROUTER_MODEL
+        value: meta-llama/llama-3.3-70b-instruct:free
+      - key: OPENROUTER_MENTOR_MODEL
+        value: meta-llama/llama-3.3-70b-instruct:free
+      # Paste the existing secret (32+ bytes, required at startup) so current
+      # logins stay valid. A new value signs everyone out once.
+      - key: SESSION_SECRET
+        sync: false
       - key: MONGODB_URI
-        sync: false # Set this securely in the Render dashboard!
+        sync: false # Atlas connection string; allow 0.0.0.0/0 in Atlas network access
+      - key: REDIS_URL
+        sync: false # optional; empty degrades realtime + cache to MongoDB-only
       - key: RESEND_API_KEY
-        sync: false # Resend API key (re_...) — primary email provider for OTP codes
+        sync: false # primary OTP email provider (HTTPS, works on free Render)
       - key: EMAIL_FROM
-        sync: false # Sender, e.g. "StudyBuddy <noreply@yourdomain.com>" (domain must be verified in Resend)
-      - key: ZEPTOMAIL_SMTP_USER
-        sync: false # Optional SMTP fallback: ZeptoMail mail-agent username
-      - key: ZEPTOMAIL_SMTP_PASSWORD
-        sync: false # Optional SMTP fallback: ZeptoMail mail-agent token
+        sync: false # e.g. "StudyBuddy <noreply@satym.in>", domain verified in Resend
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false # optional
+      - key: ADMIN_EMAIL
+        sync: false # optional
+      - key: NEXT_PUBLIC_ADMIN_EMAIL
+        sync: false # optional
