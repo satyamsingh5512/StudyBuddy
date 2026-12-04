@@ -35,8 +35,8 @@ const metadataBase = new URL(
 
 export const metadata = {
   metadataBase,
-  title: 'StudyBuddy - AI-Powered Study Platform',
-  description: 'AI-Powered Mentoring Platform for Students - Your personal study companion',
+  title: 'StudyBuddy: study planner for entrance exams',
+  description: 'Daily study plans built around your free hours, a focus timer, goals and progress for JEE, NEET, UPSC and other exams.',
 };
 
 export const viewport = {
