@@ -162,6 +162,34 @@ export interface ActiveBlocksConfig {
   overlayPermission: boolean;
 }
 
+/** Local notification inbox settings and today's counts. */
+export interface NotificationInboxConfig {
+  enabled: boolean;
+  onlyDuringFocus: boolean;
+  retentionDays: number;
+  blockedPackages: string[];
+  permissionGranted: boolean;
+  blockedToday: number;
+  totalItems: number;
+  maxItems: number;
+  maxBlockedPackages: number;
+  minRetentionDays: number;
+  maxRetentionDays: number;
+  suggestedPackages: string[];
+}
+
+/** One notification held on the device. Content never leaves the phone. */
+export interface NotificationInboxItem {
+  id: string;
+  packageName: string;
+  appLabel: string;
+  title: string;
+  text: string;
+  channelId?: string;
+  channelName?: string;
+  postedAt: number;
+}
+
 export interface LauncherConfig {
   enabled: boolean;
   isDefaultHome: boolean;
@@ -249,6 +277,18 @@ interface NativeStudyToolkitPlugin {
   listLaunchableApps(): Promise<unknown>;
   getPermissionStatus(): Promise<unknown>;
   openPermission(options: { key: ToolkitPermissionKey }): Promise<unknown>;
+  openGuardSettings(): Promise<unknown>;
+  getNotificationInbox(): Promise<unknown>;
+  setNotificationInboxEnabled(options: { enabled: boolean }): Promise<unknown>;
+  setNotificationInboxBlockedApps(options: { blockedPackages: string[] }): Promise<unknown>;
+  setNotificationInboxSettings(options: {
+    onlyDuringFocus?: boolean;
+    retentionDays?: number;
+  }): Promise<unknown>;
+  getNotificationInboxItems(options?: { limit?: number }): Promise<unknown>;
+  deleteNotificationInboxItem(options: { id: string }): Promise<unknown>;
+  clearNotificationInbox(): Promise<unknown>;
+  openNotificationAccessSettings(): Promise<unknown>;
 }
 
 const NativeStudyToolkit = registerPlugin<NativeStudyToolkitPlugin>('StudyToolkit');
@@ -262,6 +302,12 @@ export const MAX_STRICT_COOLOFF_MINUTES = 120;
 export const MAX_APP_RULES = 50;
 export const MAX_RULE_WINDOWS = 6;
 export const MAX_DAILY_LIMIT_MINUTES = 1440;
+export const MAX_INBOX_ITEMS = 200;
+export const MAX_INBOX_BLOCKED_APPS = 50;
+export const MIN_INBOX_RETENTION_DAYS = 1;
+export const MAX_INBOX_RETENTION_DAYS = 30;
+export const DEFAULT_INBOX_RETENTION_DAYS = 7;
+const PACKAGE_NAME_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
@@ -470,6 +516,72 @@ function parseActiveBlocksConfig(value: unknown): ActiveBlocksConfig {
   };
 }
 
+function parseNotificationInboxConfig(value: unknown): NotificationInboxConfig {
+  const data = record(value);
+  const minRetention = Math.max(
+    MIN_INBOX_RETENTION_DAYS,
+    Math.round(numberOr(data.minRetentionDays, MIN_INBOX_RETENTION_DAYS))
+  );
+  const maxRetention = Math.min(
+    MAX_INBOX_RETENTION_DAYS,
+    Math.max(minRetention, Math.round(numberOr(data.maxRetentionDays, MAX_INBOX_RETENTION_DAYS)))
+  );
+  return {
+    enabled: bool(data.enabled),
+    onlyDuringFocus: bool(data.onlyDuringFocus, true),
+    retentionDays: Math.min(
+      maxRetention,
+      Math.max(minRetention, Math.round(numberOr(data.retentionDays, DEFAULT_INBOX_RETENTION_DAYS)))
+    ),
+    blockedPackages: strings(data.blockedPackages).slice(0, MAX_INBOX_BLOCKED_APPS),
+    permissionGranted: bool(data.permissionGranted),
+    blockedToday: counter(data.blockedToday),
+    totalItems: counter(data.totalItems),
+    maxItems: Math.min(MAX_INBOX_ITEMS, Math.max(1, Math.round(numberOr(data.maxItems, MAX_INBOX_ITEMS)))),
+    maxBlockedPackages: Math.min(
+      MAX_INBOX_BLOCKED_APPS,
+      Math.max(1, Math.round(numberOr(data.maxBlockedPackages, MAX_INBOX_BLOCKED_APPS)))
+    ),
+    minRetentionDays: minRetention,
+    maxRetentionDays: maxRetention,
+    suggestedPackages: strings(data.suggestedPackages).slice(0, MAX_INBOX_BLOCKED_APPS),
+  };
+}
+
+export function emptyNotificationInboxConfig(): NotificationInboxConfig {
+  return {
+    enabled: false,
+    onlyDuringFocus: true,
+    retentionDays: DEFAULT_INBOX_RETENTION_DAYS,
+    blockedPackages: [],
+    permissionGranted: false,
+    blockedToday: 0,
+    totalItems: 0,
+    maxItems: MAX_INBOX_ITEMS,
+    maxBlockedPackages: MAX_INBOX_BLOCKED_APPS,
+    minRetentionDays: MIN_INBOX_RETENTION_DAYS,
+    maxRetentionDays: MAX_INBOX_RETENTION_DAYS,
+    suggestedPackages: [],
+  };
+}
+
+function parseNotificationInboxItem(value: unknown): NotificationInboxItem | null {
+  const data = record(value);
+  const id = text(data.id);
+  const packageName = text(data.packageName);
+  if (!id || !packageName) return null;
+  return {
+    id: id.slice(0, 512),
+    packageName,
+    appLabel: text(data.appLabel) ?? packageName,
+    title: text(data.title) ?? '',
+    text: text(data.text) ?? '',
+    channelId: text(data.channelId),
+    channelName: text(data.channelName),
+    postedAt: numberOr(data.postedAt, 0),
+  };
+}
+
 function emptyActiveBlocksConfig(): ActiveBlocksConfig {
   return { chipEnabled: false, chipRunning: false, standingEnabled: false, overlayPermission: false };
 }
@@ -591,6 +703,25 @@ export async function getActiveBlocksConfig(): Promise<ActiveBlocksConfig> {
   const plugin = nativePlugin();
   if (!plugin) return emptyActiveBlocksConfig();
   return parseActiveBlocksConfig(await plugin.getActiveBlocksConfig());
+}
+
+export async function getNotificationInbox(): Promise<NotificationInboxConfig> {
+  const plugin = nativePlugin();
+  if (!plugin) return emptyNotificationInboxConfig();
+  return parseNotificationInboxConfig(await plugin.getNotificationInbox());
+}
+
+/** Held notifications, newest first. Empty on the web. */
+export async function getNotificationInboxItems(limit = 100): Promise<NotificationInboxItem[]> {
+  const plugin = nativePlugin();
+  if (!plugin) return [];
+  const safeLimit = Math.min(MAX_INBOX_ITEMS, Math.max(1, Math.round(limit)));
+  const data = record(await plugin.getNotificationInboxItems({ limit: safeLimit }));
+  return list(data.items)
+    .map(parseNotificationInboxItem)
+    .filter((entry): entry is NotificationInboxItem => entry !== null)
+    .sort((a, b) => b.postedAt - a.postedAt)
+    .slice(0, MAX_INBOX_ITEMS);
 }
 
 export async function getLauncherConfig(): Promise<LauncherConfig> {
@@ -788,5 +919,90 @@ export async function openToolkitPermission(key: ToolkitPermissionKey): Promise<
   const plugin = nativePlugin();
   if (!plugin) return false;
   const data = record(await plugin.openPermission({ key }));
+  return bool(data.opened);
+}
+
+/**
+ * Opens Scroll Guard's native settings screen: the mindful pause level, the doomscroll
+ * check, the visit prompt, shared reels and notification holding.
+ *
+ * Those settings live in a native screen rather than here because the pause has to run
+ * over the feed app with StudyBuddy's WebView closed. Resolves false on the web or when
+ * the screen could not be launched.
+ */
+export async function openScrollGuardSettings(): Promise<boolean> {
+  const plugin = nativePlugin();
+  if (!plugin) return false;
+  const data = record(await plugin.openGuardSettings());
+  return bool(data.opened);
+}
+
+export async function setNotificationInboxEnabled(
+  enabled: boolean
+): Promise<NotificationInboxConfig | null> {
+  const plugin = nativePlugin();
+  if (!plugin) return null;
+  return parseNotificationInboxConfig(await plugin.setNotificationInboxEnabled({ enabled }));
+}
+
+export async function setNotificationInboxBlockedApps(
+  packages: string[]
+): Promise<NotificationInboxConfig | null> {
+  const plugin = nativePlugin();
+  if (!plugin) return null;
+  const cleaned = Array.from(
+    new Set(
+      packages
+        .map((entry) => entry.trim())
+        .filter((entry) => PACKAGE_NAME_PATTERN.test(entry))
+    )
+  ).slice(0, MAX_INBOX_BLOCKED_APPS);
+  return parseNotificationInboxConfig(
+    await plugin.setNotificationInboxBlockedApps({ blockedPackages: cleaned })
+  );
+}
+
+export async function setNotificationInboxSettings(options: {
+  onlyDuringFocus?: boolean;
+  retentionDays?: number;
+}): Promise<NotificationInboxConfig | null> {
+  const plugin = nativePlugin();
+  if (!plugin) return null;
+  const retentionDays =
+    options.retentionDays === undefined
+      ? undefined
+      : Math.min(
+          MAX_INBOX_RETENTION_DAYS,
+          Math.max(MIN_INBOX_RETENTION_DAYS, Math.round(options.retentionDays))
+        );
+  return parseNotificationInboxConfig(
+    await plugin.setNotificationInboxSettings({
+      onlyDuringFocus: options.onlyDuringFocus,
+      retentionDays,
+    })
+  );
+}
+
+export async function deleteNotificationInboxItem(
+  id: string
+): Promise<NotificationInboxConfig | null> {
+  const plugin = nativePlugin();
+  if (!plugin) return null;
+  const safeId = id.trim().slice(0, 512);
+  if (!safeId) return null;
+  return parseNotificationInboxConfig(await plugin.deleteNotificationInboxItem({ id: safeId }));
+}
+
+export async function clearNotificationInbox(): Promise<NotificationInboxConfig | null> {
+  const plugin = nativePlugin();
+  if (!plugin) return null;
+  return parseNotificationInboxConfig(await plugin.clearNotificationInbox());
+}
+
+/** Opens Android's notification-listener access screen. Resolves false on the web. */
+export async function openNotificationAccessSettings(): Promise<boolean> {
+  const plugin = nativePlugin();
+  if (!plugin) return false;
+  const data = record(await plugin.openNotificationAccessSettings());
   return bool(data.opened);
 }
