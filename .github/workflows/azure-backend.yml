@@ -1,5 +1,9 @@
-name: Backend - Build and Deploy to Azure App Service (F1 Free)
+name: Backend - Build and Deploy to Azure App Service (manual, retired)
 
+# RETIRED: the backend now runs on Render (render.yaml), which auto-deploys
+# backend/ commits itself. This workflow no longer runs on push; it is kept
+# only as a manual fallback. Backend tests still run in deploy.yml.
+#
 # Free-tier safe: builds Docker image on GitHub, pushes to GHCR,
 # then points the Azure Web App at the new image.
 # No ACR (paid) required.
@@ -33,11 +37,6 @@ name: Backend - Build and Deploy to Azure App Service (F1 Free)
 # Use /api/health/ready only for DB-backed monitoring.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/azure-backend.yml'
   workflow_dispatch:
 
 permissions:
