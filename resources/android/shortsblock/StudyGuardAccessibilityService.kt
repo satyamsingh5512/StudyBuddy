@@ -11,6 +11,20 @@ import `in`.satym.studybuddy.digitaldiscipline.DigitalDisciplineDatabase
 import `in`.satym.studybuddy.digitaldiscipline.DigitalDisciplinePreferences
 import `in`.satym.studybuddy.digitaldiscipline.FocusState
 import `in`.satym.studybuddy.digitaldiscipline.newLocalId
+import `in`.satym.studybuddy.guard.GuardApps
+import `in`.satym.studybuddy.guard.GuardDecision
+import `in`.satym.studybuddy.guard.GuardDifficulty
+import `in`.satym.studybuddy.guard.GuardPolicy
+import `in`.satym.studybuddy.guard.GuardSettings
+import `in`.satym.studybuddy.guard.GuardStore
+import `in`.satym.studybuddy.guard.IntentPromptActivity
+import `in`.satym.studybuddy.guard.MindfulPauseActivity
+import `in`.satym.studybuddy.guard.PauseReason
+import `in`.satym.studybuddy.guard.ReelFingerprint
+import `in`.satym.studybuddy.guard.ReelTracker
+import `in`.satym.studybuddy.guard.ScrollSession
+import `in`.satym.studybuddy.guard.SharedReelGate
+import `in`.satym.studybuddy.guard.ShortsFacts
 import `in`.satym.studybuddy.nudges.FocusNudges
 import java.util.Calendar
 import java.util.concurrent.ExecutorService
@@ -64,6 +78,18 @@ class StudyGuardAccessibilityService : AccessibilityService() {
             "com.zhiliaoapp.musically",
             "com.ss.android.ugc.trill"
         )
+
+        /** An intent that ran out longer ago than this belongs to an earlier visit. */
+        const val STALE_INTENT_MS = 10 * 60_000L
+
+        /** Never ask "how long?" for the same app twice within this window. */
+        const val PROMPT_REPEAT_MS = 60_000L
+
+        const val DM_PROBE_INTERVAL_MS = 3_000L
+        const val DM_PROBE_NODES = 150
+
+        /** View-id fragments of direct-message threads in Instagram and Facebook. */
+        val DM_ID_HINTS = listOf("direct_thread", "thread_composer", "row_thread", "direct_inbox", "message_list")
 
         /** Packages with built-in detection rules, checked before the stored config. */
         val KNOWN_SHORT_FORM_PACKAGES = setOf(
@@ -135,6 +161,37 @@ class StudyGuardAccessibilityService : AccessibilityService() {
 
     private val focusCacheTtlMs = 5_000L
 
+    // ------------------------------------------------------------- Scroll Guard state
+
+    @Volatile
+    private var cachedGuard: GuardSettings = GuardSettings()
+    private lateinit var guardPrefs: SharedPreferences
+
+    /** Distinct-reel counter; replaces counting raw scroll events. */
+    private val reelTracker = ReelTracker()
+
+    /** Continuous-scroll session for the feed app in front. */
+    private val scrollSession = ScrollSession()
+
+    /** One-reel-from-a-share allowance. */
+    private val sharedReelGate = SharedReelGate()
+
+    /** Packages whose short-form feed is currently on screen. */
+    private val feedVisible = HashSet<String>()
+
+    /** When a messaging app last handed the foreground straight to a feed app. */
+    private var arrivedFromMessagingAtMs: Long? = null
+
+    /** When a direct-message thread was last seen inside a feed app. */
+    private var dmSeenAtMs: Long? = null
+
+    /** When the last mindful pause was launched; events right after it are ignored. */
+    private var lastPauseLaunchMs = 0L
+    private val pauseSettleMs = 4_000L
+
+    /** Last time a direct-message probe ran, so it costs one scan every few seconds at most. */
+    private var lastDmProbeMs = 0L
+
     override fun onCreate() {
         super.onCreate()
         database = DigitalDisciplineDatabase.get(applicationContext)
@@ -145,6 +202,7 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         cachedConfig = ShortsBlock.config(this)
         cachedAppRules = ShortsBlock.appRules(this)
         cachedStrictSettings = StrictGuard.settings(this)
+        cachedGuard = GuardStore.settings(this)
 
         // Listen for config changes
         configPrefs = getSharedPreferences("studybuddy_shortsblock", MODE_PRIVATE)
@@ -152,14 +210,18 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         // registration: without this a strict toggle made in the app would not reach
         // the running service until it was restarted.
         strictPrefs = getSharedPreferences("studybuddy_shortsblock_strict", MODE_PRIVATE)
+        // Scroll Guard settings are a third file, written by the native guard screen.
+        guardPrefs = getSharedPreferences(GuardStore.PREFS_NAME, MODE_PRIVATE)
         prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             // Refresh cached config on any change
             cachedConfig = ShortsBlock.config(this@StudyGuardAccessibilityService)
             cachedAppRules = ShortsBlock.appRules(this@StudyGuardAccessibilityService)
             cachedStrictSettings = StrictGuard.settings(this@StudyGuardAccessibilityService)
+            cachedGuard = GuardStore.settings(this@StudyGuardAccessibilityService)
         }
         configPrefs.registerOnSharedPreferenceChangeListener(prefsListener)
         strictPrefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        guardPrefs.registerOnSharedPreferenceChangeListener(prefsListener)
 
         // Prune old usage data on service start
         if (!executor.isShutdown) {
@@ -195,6 +257,9 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         if (::strictPrefs.isInitialized) {
             strictPrefs.registerOnSharedPreferenceChangeListener(prefsListener)
         }
+        if (::guardPrefs.isInitialized) {
+            guardPrefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        }
     }
 
     private fun unregisterPrefsListeners() {
@@ -204,6 +269,9 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         }
         if (::strictPrefs.isInitialized) {
             strictPrefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        }
+        if (::guardPrefs.isInitialized) {
+            guardPrefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         }
     }
 
@@ -238,11 +306,17 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         // never be reached no matter how long the app was used.
         val previous = currentForegroundApp
         if (previous != packageName) {
+            val nowMs = SystemClock.elapsedRealtime()
             if (previous != null) {
-                accrueForegroundUsage(previous, SystemClock.elapsedRealtime(), minimumGapMs = 1_000L)
+                accrueForegroundUsage(previous, nowMs, minimumGapMs = 1_000L)
+                onGuardAppLeft(previous)
             }
             currentForegroundApp = packageName
-            foregroundAccruedAtMs = SystemClock.elapsedRealtime()
+            foregroundAccruedAtMs = nowMs
+            // A feed app opened straight from a chat is the "someone sent me this" signal.
+            if (previous in GuardApps.MESSAGING_APPS && packageName in GuardApps.FEED_APPS) {
+                arrivedFromMessagingAtMs = nowMs
+            }
         }
 
         if (packageName == this.packageName) return
@@ -279,7 +353,10 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         // Check if this is a blocked app during focus
         if (cachedConfig.blockedPackages.contains(packageName)) {
             handleBlockedApp(packageName)
+            return
         }
+
+        if (previous != packageName) maybePromptIntent(packageName)
     }
 
     /**
@@ -328,6 +405,7 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         // running stint is banked here rather than only when the app is left.
         if (packageName == currentForegroundApp) {
             accrueForegroundUsage(packageName, SystemClock.elapsedRealtime())
+            if (packageName in GuardApps.FEED_APPS && checkScrollHabits(packageName, eventType)) return
         }
 
         // Handle browser URL detection on TYPE_VIEW_TEXT_CHANGED
@@ -368,17 +446,16 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         val lastBlock = cooldownMap[packageName] ?: 0L
         if (now - lastBlock < cooldownIntervalMs) return
 
+        // Right after a mindful pause appears, the feed underneath can still emit events.
+        if (now - lastPauseLaunchMs < pauseSettleMs) return
+
         val root = rootInActiveWindow ?: return
         val wrapper = AndroidNodeView(root)
 
         try {
             val detected = ShortFormDetector.detect(wrapper, packageName, cachedConfig)
             if (detected) {
-                // Record swipe if TYPE_VIEW_SCROLLED and detection is positive
-                if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-                    ReelSwipeLimiter.recordSwipe(this, now)
-                }
-                handleShortsDetected(packageName, now)
+                handleShortsDetected(packageName, now, wrapper, eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED)
             } else {
                 // If no longer detected but was recently, count the viewing time. The
                 // marker has to be set: elapsedRealtime is small just after a reboot, so
@@ -389,6 +466,11 @@ class StudyGuardAccessibilityService : AccessibilityService() {
                     ShortsBlock.addShortsSeconds(this, viewedSeconds)
                 }
                 lastShortsDetectedMs = 0L
+                if (feedVisible.remove(packageName)) {
+                    sharedReelGate.onFeedLeft()
+                    reelTracker.reset(packageName)
+                }
+                probeDirectMessages(packageName, wrapper, now)
             }
         } finally {
             recycleTree(wrapper)
@@ -473,13 +555,34 @@ class StudyGuardAccessibilityService : AccessibilityService() {
     /**
      * Handle detection of short-form content.
      */
-    private fun handleShortsDetected(packageName: String, nowMs: Long) {
+    private fun handleShortsDetected(
+        packageName: String,
+        nowMs: Long,
+        screen: AccessibilityNodeView,
+        scrolled: Boolean
+    ) {
         if (lastShortsDetectedMs == 0L) {
             lastShortsDetectedMs = nowMs
         }
 
+        // Entering the feed: decide once whether this visit began with a shared reel.
+        if (feedVisible.add(packageName)) {
+            sharedReelGate.onFeedEntered(nowMs, arrivedFromMessagingAtMs, dmSeenAtMs)
+        }
+
+        // Count distinct videos, not scroll events. The swipe limit and the stats both
+        // read this count, so a caption expanding or an ad sliding in no longer counts.
+        val fingerprint = runCatching { ReelFingerprint.of(screen) }.getOrNull()
+        if (reelTracker.observe(packageName, fingerprint, nowMs, scrolled)) {
+            ReelSwipeLimiter.recordSwipe(this, nowMs)
+            GuardStore.recordReel(this)
+            sharedReelGate.onNewReel()
+        }
+
         // Check if blocking is required
         if (!shouldBlockNow()) return
+
+        val focusActive = isActiveFocusSession()
 
         // Check swipe limit first
         if (ReelSwipeLimiter.limitExceeded(this, cachedConfig.swipeLimit)) {
@@ -496,14 +599,51 @@ class StudyGuardAccessibilityService : AccessibilityService() {
 
         // A daily allowance of 0 means "no allowance at all", so blocking applies
         // immediately. Only when an allowance is configured and still has time left
-        // do we let the feed run and bank the viewing seconds against it.
-        if (cachedConfig.dailyAllowanceMinutes > 0 && !ShortsBlock.allowanceExhausted(this, cachedConfig)) {
-            val viewedSeconds = (nowMs - lastShortsDetectedMs) / 1000L
-            if (viewedSeconds > 0L) {
-                ShortsBlock.addShortsSeconds(this, viewedSeconds)
-                lastShortsDetectedMs += viewedSeconds * 1000L
-            }
+        // do we let the feed run and bank the viewing seconds against it. A running
+        // focus session overrides the allowance: the session is the decision.
+        if (!focusActive && cachedConfig.dailyAllowanceMinutes > 0 && !ShortsBlock.allowanceExhausted(this, cachedConfig)) {
+            bankShortsSeconds(nowMs)
             return
+        }
+
+        val guard = cachedGuard
+        val strictActive = cachedStrictSettings.strictMode &&
+            runCatching { StrictGuard.isActive(this, focusActive) }.getOrDefault(true)
+        val decision = GuardPolicy.decideShorts(
+            ShortsFacts(
+                focusActive = focusActive,
+                strictActive = strictActive,
+                difficulty = guard.difficulty,
+                guardPaused = GuardStore.isPaused(this),
+                grantActive = GuardStore.grantActive(this, packageName),
+                sharedReelAllowed = guard.allowSharedReels && sharedReelGate.isAllowed,
+                continuesUsedToday = GuardStore.today(this).continues
+            )
+        )
+
+        when (decision) {
+            is GuardDecision.Allow -> {
+                bankShortsSeconds(nowMs)
+                return
+            }
+            is GuardDecision.Pause -> {
+                // The pause sits over the feed instead of pressing BACK, so "continue"
+                // can hand the user straight back to the reel they were on.
+                cooldownMap[packageName] = nowMs
+                lastPauseLaunchMs = nowMs
+                bankShortsSeconds(nowMs)
+                lastShortsDetectedMs = 0L
+                recordBlockedAttempt(packageName, "SHORTS_PAUSED")
+                MindfulPauseActivity.launch(
+                    this,
+                    packageName,
+                    GuardApps.label(packageName),
+                    PauseReason.REELS,
+                    decision.canContinue
+                )
+                return
+            }
+            GuardDecision.Block -> Unit
         }
 
         // Block: press BACK and show intervention
@@ -525,6 +665,124 @@ class StudyGuardAccessibilityService : AccessibilityService() {
         val viewedSeconds = (nowMs - lastShortsDetectedMs) / 1000L
         ShortsBlock.addShortsSeconds(this, viewedSeconds)
         lastShortsDetectedMs = 0L
+    }
+
+    /** Credit the feed time since the marker and move the marker forward. */
+    private fun bankShortsSeconds(nowMs: Long) {
+        val viewedSeconds = (nowMs - lastShortsDetectedMs) / 1000L
+        if (viewedSeconds > 0L) {
+            ShortsBlock.addShortsSeconds(this, viewedSeconds)
+            lastShortsDetectedMs += viewedSeconds * 1000L
+        }
+    }
+
+    // ------------------------------------------------------------------ Scroll Guard
+
+    /** Forget per-visit state when a feed app leaves the foreground. */
+    private fun onGuardAppLeft(packageName: String) {
+        if (packageName !in GuardApps.FEED_APPS) return
+        scrollSession.reset()
+        if (feedVisible.remove(packageName)) sharedReelGate.onFeedLeft()
+        reelTracker.reset(packageName)
+    }
+
+    /**
+     * Doomscroll and "your time is up" checks for the feed app in front.
+     *
+     * @return true when a pause was shown and the event needs no further handling.
+     */
+    private fun checkScrollHabits(packageName: String, eventType: Int): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        scrollSession.onActivity(now, scrolled = eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED)
+        if (now - lastPauseLaunchMs < pauseSettleMs) return false
+        if (cachedConfig.onlyDuringFocus && !isActiveFocusSession()) return false
+        // A running session is handled by the shorts block and the blocked-app list;
+        // a reality check on top of that would only be noise.
+        if (isActiveFocusSession()) return false
+        if (GuardStore.isPaused(this) || GuardStore.grantActive(this, packageName)) return false
+
+        val guard = cachedGuard
+        val wallNow = System.currentTimeMillis()
+        val intentUntil = GuardStore.intentUntilMs(this, packageName)
+        val reason: PauseReason
+        val minutes: Int
+        when {
+            intentUntil in 1..wallNow && wallNow - intentUntil > STALE_INTENT_MS -> {
+                // Ran out during an earlier visit; it says nothing about this one.
+                GuardStore.clearIntent(this, packageName)
+                return false
+            }
+            intentUntil in 1..wallNow -> {
+                reason = PauseReason.TIME_UP
+                minutes = GuardStore.intentMinutes(this, packageName)
+            }
+            guard.doomscrollCheck && scrollSession.isDoomscroll(now, guard.difficulty.doomscrollMinutes) -> {
+                reason = PauseReason.DOOMSCROLL
+                minutes = scrollSession.elapsedMinutes(now).toInt()
+            }
+            else -> return false
+        }
+
+        val strictActive = cachedStrictSettings.strictMode &&
+            runCatching { StrictGuard.isActive(this, false) }.getOrDefault(true)
+        val continuesLeft = guard.difficulty.dailyContinues - GuardStore.today(this).continues
+        lastPauseLaunchMs = now
+        scrollSession.reset()
+        recordBlockedAttempt(packageName, if (reason == PauseReason.TIME_UP) "INTENT_TIME_UP" else "DOOMSCROLL_CHECK")
+        MindfulPauseActivity.launch(
+            this,
+            packageName,
+            appLabel(packageName),
+            reason,
+            canContinue = continuesLeft > 0 && !strictActive && guard.difficulty != GuardDifficulty.HARDCORE,
+            minutes = minutes
+        )
+        return true
+    }
+
+    /**
+     * Ask how long the visit is meant to be, when that habit is switched on.
+     *
+     * Not asked while a chosen time is still running, nor within a minute of the last
+     * question (so coming back from the sheet itself cannot loop), nor during focus.
+     */
+    private fun maybePromptIntent(packageName: String) {
+        if (packageName !in GuardApps.FEED_APPS) return
+        if (!cachedGuard.intentPrompt) return
+        if (isActiveFocusSession() || GuardStore.isPaused(this)) return
+        val wallNow = System.currentTimeMillis()
+        val until = GuardStore.intentUntilMs(this, packageName)
+        if (until > wallNow) return
+        // An intent that ran out more than ten minutes ago belongs to an earlier visit.
+        if (until in 1..wallNow && wallNow - until < STALE_INTENT_MS) return
+        if (wallNow - GuardStore.lastPromptMs(this, packageName) < PROMPT_REPEAT_MS) return
+        if (until != 0L) GuardStore.clearIntent(this, packageName)
+        lastPauseLaunchMs = SystemClock.elapsedRealtime()
+        IntentPromptActivity.launch(this, packageName, appLabel(packageName))
+    }
+
+    /**
+     * Note when a direct-message thread is on screen, so a reel opened from it can be
+     * recognised as shared. Only ids are compared; message text is never read.
+     */
+    private fun probeDirectMessages(packageName: String, root: AccessibilityNodeView, nowMs: Long) {
+        if (!cachedGuard.allowSharedReels) return
+        if (packageName != GuardApps.INSTAGRAM && packageName != GuardApps.FACEBOOK) return
+        if (nowMs - lastDmProbeMs < DM_PROBE_INTERVAL_MS) return
+        lastDmProbeMs = nowMs
+        var scanned = 0
+        val queue = ArrayDeque<AccessibilityNodeView>()
+        queue.add(root)
+        while (queue.isNotEmpty() && scanned < DM_PROBE_NODES) {
+            val node = queue.removeFirst()
+            scanned += 1
+            val id = node.viewIdResourceName?.lowercase()
+            if (id != null && DM_ID_HINTS.any { id.contains(it) }) {
+                dmSeenAtMs = nowMs
+                return
+            }
+            for (i in 0 until node.childCount()) node.childAt(i)?.let(queue::add)
+        }
     }
 
     /**
@@ -677,6 +935,10 @@ class StudyGuardAccessibilityService : AccessibilityService() {
             get() = node.text
         override val contentDescription: CharSequence?
             get() = node.contentDescription
+        override val isSelected: Boolean
+            get() = runCatching { node.isSelected }.getOrDefault(false)
+        override val isVisibleToUser: Boolean
+            get() = runCatching { node.isVisibleToUser }.getOrDefault(true)
 
         override fun childCount(): Int = node.childCount
 
