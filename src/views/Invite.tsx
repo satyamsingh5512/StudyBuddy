@@ -112,7 +112,7 @@ export default function Invite() {
           {isSelfInvite ? (
             <>
               <p className="text-sm">
-                This is your own invite link — share it with someone else rather than opening it
+                This is your own invite link. Share it with someone else rather than opening it
                 yourself.
               </p>
               <Button asChild size="sm" variant="outline" className="min-h-11">
