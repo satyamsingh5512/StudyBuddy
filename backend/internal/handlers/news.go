@@ -243,7 +243,7 @@ func callGroq(systemPrompt, userPrompt string, maxTokens int) (string, error) {
 			continue
 		}
 		if attempt == maxAttempts && retryAfter > 0 {
-			return "", fmt.Errorf("AI service busy — please try again in a minute")
+			return "", fmt.Errorf("AI service busy. Please try again in a minute")
 		}
 		return "", err
 	}
