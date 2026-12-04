@@ -49,7 +49,7 @@ export default function DesktopSettings() {
       </div>
       <p className="text-xs text-muted-foreground">
         Desktop build: native window, tray icon, system notifications. Closing the window hides it
-        to the tray — use Quit from the tray to exit fully.
+        to the tray. Use Quit from the tray to exit fully.
       </p>
     </div>
   );
