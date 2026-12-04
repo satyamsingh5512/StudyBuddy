@@ -40,7 +40,7 @@ export default function Terms() {
 
             <section>
               <h2 className="text-xl font-semibold mb-3">Use of Service</h2>
-              <p>StudyBuddy provides an AI-powered study planning platform to help students achieve their academic goals.</p>
+              <p>StudyBuddy provides a study planning platform, including schedules drafted by an AI model, to help students achieve their academic goals.</p>
               <ul className="list-disc pl-6 space-y-2 mt-3">
                 <li>You must be at least 13 years old to use this service (with parental consent if under 18)</li>
                 <li>You are responsible for maintaining the security of your account</li>
