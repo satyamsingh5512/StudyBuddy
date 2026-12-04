@@ -34,7 +34,11 @@ object BrowserShortsRule {
         "org.mozilla.firefox" to "mozac_browser_toolbar_url_view",
         "com.microsoft.emmx" to "url_bar",
         "com.brave.browser" to "url_bar",
-        "com.opera.browser" to "url_field"
+        "com.opera.browser" to "url_field",
+        "com.duckduckgo.mobile.android" to "omnibarTextInput",
+        "com.vivaldi.browser" to "url_bar",
+        "com.kiwibrowser.browser" to "url_bar",
+        "com.chrome.beta" to "url_bar"
     )
 
     /**
