@@ -226,7 +226,9 @@ export default function Schedule() {
   );
 
   const hasAvailability = !availLoading && (
-    (availability?.freeBlocks?.length ?? 0) > 0 || !!availability?.wakeTime
+    (availability?.freeBlocks?.length ?? 0) > 0 ||
+    (availability?.blockedSlots?.length ?? 0) > 0 ||
+    !!availability?.wakeTime
   );
 
   // ── Loading skeleton ──
