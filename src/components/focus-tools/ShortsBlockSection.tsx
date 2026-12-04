@@ -9,6 +9,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import {
   MAX_STRICT_COOLOFF_MINUTES,
+  openScrollGuardSettings,
   openToolkitPermission,
   requestStrictDisable,
   setShortsBlockConfig,
@@ -137,6 +138,31 @@ export const ShortsBlockSection = memo(function ShortsBlockSection({
           Turn StudyGuard on
         </Button>
       )}
+
+      {/* Scroll Guard is a native screen: the mindful pause has to run over the feed
+          app with this page closed, and Android's accessibility settings entry opens
+          the same activity. This button is the in-app way to reach it. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-11"
+          disabled={disabled || !nativeAvailable}
+          onClick={() =>
+            onRun('guard-settings', async () => {
+              if (!(await openScrollGuardSettings())) {
+                throw new Error('Scroll Guard settings could not be opened on this device.');
+              }
+            })
+          }
+        >
+          Scroll Guard settings
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          Mindful pause, doomscroll check, visit prompt and shared reels
+        </span>
+      </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
         {PLATFORMS.map(([key, label]) => (
