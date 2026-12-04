@@ -1,0 +1,13 @@
+# Cloudflare Worker that keeps the Render free backend awake.
+# Deploy:  cd keepalive-worker && npx wrangler login && npx wrangler deploy
+name = "studybuddy-keepalive"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+# Every minute (Cloudflare's minimum interval; free plan allows this).
+crons = ["* * * * *"]
+
+[vars]
+# Change this if Render gave the service a different hostname.
+HEALTHCHECK_URL = "https://studybuddy-go-backend.onrender.com/api/health/live"
