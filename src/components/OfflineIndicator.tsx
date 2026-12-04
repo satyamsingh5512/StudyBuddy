@@ -24,7 +24,7 @@ export default function OfflineIndicator() {
     <button
       type="button"
       onClick={() => void syncNow()}
-      title={isOnline ? 'Retry sync now' : 'You are offline — changes are saved on this device'}
+      title={isOnline ? 'Retry sync now' : 'You are offline. Changes are saved on this device'}
       className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-[calc(1rem+env(safe-area-inset-left))] z-[90] flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium shadow-lg backdrop-blur transition-colors min-h-[44px] ${
         isOnline
           ? 'bg-background/90 border-border text-foreground'
