@@ -473,7 +473,7 @@ export default function ScheduleTimeline({
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <MousePointerClick className="h-3.5 w-3.5" />
-            Tasks — drag onto the day
+            Tasks: drag onto the day
           </p>
           <p className="hidden text-[11px] text-muted-foreground sm:block">
             Drag the grip onto any hour, or click a task then click an hour
@@ -526,7 +526,7 @@ export default function ScheduleTimeline({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <span className={cn('h-2 w-2 shrink-0 rounded-full', theme.dot)} />
-                      {formatTime(item.startTime)} — {formatTime(item.endTime)}
+                      {formatTime(item.startTime)} – {formatTime(item.endTime)}
                       <span aria-hidden="true">·</span> {durationMins}m
                       {item.id === activeItemId && !item.completed && (
                         <span className="rounded-full bg-primary px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
@@ -594,11 +594,11 @@ export default function ScheduleTimeline({
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <Clock className="h-3.5 w-3.5" />
-            Day timeline — all hours
+            Day timeline: all hours
           </p>
           {selectedId && itemById.get(selectedId) && (
             <p className="truncate text-[11px] font-medium text-primary">
-              Placing “{itemById.get(selectedId)?.taskTitle}” — click any hour
+              Placing “{itemById.get(selectedId)?.taskTitle}”: click any hour
             </p>
           )}
         </div>
@@ -618,7 +618,7 @@ export default function ScheduleTimeline({
                   key={h}
                   role="button"
                   tabIndex={selectedId ? 0 : -1}
-                  aria-label={`${formatHour(h)} — ${selectedId ? 'click to place selected task here' : 'hour row'}`}
+                  aria-label={`${formatHour(h)}: ${selectedId ? 'click to place selected task here' : 'hour row'}`}
                   onClick={() => selectedId && placeSelectedAtHour(h)}
                   onKeyDown={(e) => {
                     if ((e.key === 'Enter' || e.key === ' ') && selectedId) {
@@ -658,8 +658,8 @@ export default function ScheduleTimeline({
                     {isHover && (
                       <span className="absolute inset-1 flex items-center justify-center rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 text-xs font-semibold text-primary">
                         {drag && drag.overMins !== null
-                          ? `${formatTime(minutesToTime(drag.overMins))} — ${formatTime(minutesToTime(drag.overMins + drag.durationMins))}`
-                          : `Place here — ${formatHour(h)}`}
+                          ? `${formatTime(minutesToTime(drag.overMins))} – ${formatTime(minutesToTime(drag.overMins + drag.durationMins))}`
+                          : `Place here: ${formatHour(h)}`}
                       </span>
                     )}
                   </span>
@@ -753,7 +753,7 @@ export default function ScheduleTimeline({
                     </button>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-mono text-[11px] font-medium text-muted-foreground">
-                        {formatTime(item.startTime)} — {formatTime(item.endTime)}
+                        {formatTime(item.startTime)} – {formatTime(item.endTime)}
                       </p>
                       <p
                         className={cn(
@@ -832,7 +832,7 @@ export default function ScheduleTimeline({
           <div className="py-2 pl-4 pr-3">
             <p className="text-xs font-semibold text-primary">
               {drag.overMins !== null && drag.inside
-                ? `${formatTime(minutesToTime(drag.overMins))} — ${formatTime(minutesToTime(drag.overMins + drag.durationMins))}`
+                ? `${formatTime(minutesToTime(drag.overMins))} – ${formatTime(minutesToTime(drag.overMins + drag.durationMins))}`
                 : 'Release over the timeline to place'}
             </p>
             <p className={cn('truncate text-[15px] font-semibold', dragTheme.title)}>{draggingItem.taskTitle}</p>
