@@ -8,6 +8,20 @@ interface AccessibilityNodeView {
     val viewIdResourceName: String?
     val text: CharSequence?
     val contentDescription: CharSequence?
+
+    /**
+     * Whether the node reports itself as the selected item, e.g. the active tab in
+     * a bottom navigation bar. Defaults to false so a test double only has to set
+     * it when a test is about tab selection.
+     */
+    val isSelected: Boolean get() = false
+
+    /**
+     * Whether the node is actually on screen. Feeds lay out the next reel before it is
+     * swiped to; Scroll Guard's reel fingerprint reads only visible nodes so that
+     * prefetched item does not leak into the current one. Defaults to true for tests.
+     */
+    val isVisibleToUser: Boolean get() = true
     fun childCount(): Int
     fun childAt(index: Int): AccessibilityNodeView?
     fun recycle()
@@ -42,24 +56,37 @@ object ShortFormDetector {
     private const val PKG_SNAPCHAT = "com.snapchat.android"
 
     /**
-     * Detection rules for YouTube Shorts.
+     * Detection rules for YouTube Shorts: view IDs of the Shorts player itself.
      *
-     * Rules:
-     * - View IDs containing: reel_recycler, reel_player, shorts_player, reel_watch
-     * - Tab text matching "Shorts" (case-insensitive)
+     * The "Shorts" label in the bottom navigation bar is deliberately NOT a rule on
+     * its own. That tab is on screen on every YouTube page, so matching its text
+     * made the whole app unusable: the home feed, search and ordinary videos were
+     * all pressed BACK out of. The tab only counts when it is the selected one; see
+     * [navigationTabLabels].
      */
     private val youtubeRules = listOf(
         "reel_recycler", "reel_player", "shorts_player", "reel_watch"
     )
 
     /**
-     * Detection rules for Instagram Reels/Clips.
+     * Detection rules for Instagram Reels: view IDs of the Reels viewer.
      *
-     * Rules:
-     * - View IDs containing: clips_viewer, clips_tab, reel_viewer
+     * `clips_tab` is the id of the Reels button in the bottom bar and is present on
+     * the home feed, profile and DMs too, so it is not an id rule. It is only used
+     * as a signal when that tab is selected.
      */
     private val instagramRules = listOf(
-        "clips_viewer", "clips_tab", "reel_viewer"
+        "clips_viewer", "reel_viewer", "clips_video_container"
+    )
+
+    /**
+     * Bottom-navigation entries that open a short-form feed. A match here is only
+     * a detection when the node is the *selected* tab, which is what distinguishes
+     * "the user is in the Shorts feed" from "the Shorts button is on screen".
+     */
+    private val navigationTabLabels = mapOf(
+        PKG_YOUTUBE to listOf("shorts"),
+        PKG_INSTAGRAM to listOf("reels", "clips_tab")
     )
 
     /**
@@ -150,9 +177,17 @@ object ShortFormDetector {
         val text = node.text?.toString()?.lowercase() ?: ""
         val desc = node.contentDescription?.toString()?.lowercase() ?: ""
 
-        // YouTube-specific: check for "Shorts" tab text
-        if (packageName == PKG_YOUTUBE && text.contains("shorts")) {
-            return true
+        // A short-form tab counts only when it is the selected one. The label alone
+        // is on screen everywhere in the app and must not trigger a block.
+        if (node.isSelected) {
+            val labels = navigationTabLabels[packageName]
+            if (labels != null && labels.any { label ->
+                    text == label || desc == label || desc.startsWith("$label ") ||
+                        id.endsWith("/$label") || id.endsWith(":id/$label")
+                }
+            ) {
+                return true
+            }
         }
 
         // Facebook-specific: check content descriptions for "Reels"
