@@ -131,7 +131,7 @@ export default function Auth() {
 
         if (data.emailSent === false) {
           toast({
-            title: 'Account Created — email failed to send',
+            title: 'Account created, but the email failed to send',
             description:
               data.message ||
               'Account created, but the verification email could not be sent. Tap Resend to request a new code.',
