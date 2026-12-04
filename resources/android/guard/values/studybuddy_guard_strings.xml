@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studybuddy_guard_title">Scroll Guard</string>
+    <string name="studybuddy_guard_shortcut_short">Scroll Guard</string>
+    <string name="studybuddy_guard_shortcut_long">Scroll Guard settings</string>
+    <string name="studybuddy_guard_pause_title">Mindful pause</string>
+    <string name="studybuddy_guard_prompt_title">How long?</string>
+    <string name="studybuddy_guard_notification_label">StudyBuddy focus notifications</string>
+</resources>
