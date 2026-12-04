@@ -281,24 +281,45 @@ class DigitalDisciplinePlugin : Plugin() {
             if (flags.has(name)) values[name] = flags.optBoolean(name)
         }
         // Accessibility is only a stored rollout flag: no AccessibilityService is registered or enabled here.
+        // Anti-doomscroll is not stored blindly: it is the consumer monitoring switch,
+        // so it goes through the same permission check and service start/stop.
+        val antiDoomscroll = values.remove("antiDoomscroll")
         preferences.setFeatureFlags(values)
         if (values["usageAnalytics"] == true) sync.scheduleUsageAggregation()
-        diagnosticsJson()
+        val refusal = antiDoomscroll?.let { applyConsumerMonitoring(it) }
+        diagnosticsJson().apply { if (refusal != null) put("explanation", refusal) }
+    }
+
+    /**
+     * Turns the consumer intervention service on or off. Returns an explanation
+     * when enabling was refused, or null when the change was applied.
+     */
+    private fun applyConsumerMonitoring(enable: Boolean): String? {
+        if (enable && (!capabilities.hasUsageAccess() || !capabilities.hasOverlayPermission())) {
+            val missing = listOfNotNull(
+                "Usage Access".takeIf { !capabilities.hasUsageAccess() },
+                "Display over other apps".takeIf { !capabilities.hasOverlayPermission() }
+            ).joinToString(" and ")
+            return "Anti-doomscroll needs $missing. Grant it in the Permission Center, then switch it on again."
+        }
+        preferences.setConsumerMonitoring(enable)
+        preferences.setFeatureFlags(mapOf("antiDoomscroll" to enable))
+        val service = Intent(getContext(), ConsumerEnforcementService::class.java)
+        if (enable) ContextCompat.startForegroundService(getContext(), service) else getContext().stopService(service)
+        return null
     }
 
     @PluginMethod
     fun setConsumerMonitoring(call: PluginCall) = asynchronous(call) {
         requireUser(call)
         val enable = call.getBoolean("enabled", false) ?: false
-        if (enable && (!capabilities.hasUsageAccess() || !capabilities.hasOverlayPermission())) {
+        val refusal = applyConsumerMonitoring(enable)
+        if (refusal != null) {
             return@asynchronous diagnosticsJson().apply {
                 put("enabled", false)
-                put("explanation", "Consumer interventions require user-granted Usage Access and overlay permission.")
+                put("explanation", refusal)
             }
         }
-        preferences.setConsumerMonitoring(enable)
-        val service = Intent(getContext(), ConsumerEnforcementService::class.java)
-        if (enable) ContextCompat.startForegroundService(getContext(), service) else getContext().stopService(service)
         diagnosticsJson().apply { put("enabled", enable) }
     }
 
@@ -358,7 +379,13 @@ class DigitalDisciplinePlugin : Plugin() {
             val policy = runCatching { AppPolicy.valueOf(app.optString("policy", AppPolicy.WARN.name).uppercase()) }.getOrDefault(AppPolicy.WARN)
             records += ProtectedAppEntity(userId, packageName, app.optString("displayName", packageName).take(160), app.optString("category", "OTHER").uppercase().take(32), policy.name, app.optString("scheduleType", "FOCUS_SESSIONS").uppercase().take(32), app.optString("customScheduleJson", "{}"), now)
         }
-        dao.upsertProtectedApps(records)
+        // The page sends the complete list, so this replaces rather than merges.
+        // An upsert alone meant a removed app stayed in the table and kept being
+        // interrupted. Done in one transaction so a failure cannot leave it empty.
+        database.runInTransaction {
+            dao.deleteProtectedApps(userId)
+            dao.upsertProtectedApps(records)
+        }
         JSObject().apply { put("saved", records.size) }
     }
 
