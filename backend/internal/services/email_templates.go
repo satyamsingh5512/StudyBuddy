@@ -83,7 +83,7 @@ func layoutEmail(title, preheader, intro, contentHTML, outro, supportEmail strin
             <tr>
               <td style="padding:24px 40px 32px;">
                 <p style="margin:0;font-size:12px;line-height:1.6;color:#9ca3af;">
-                  This is an automated email — please don't reply directly.
+                  This is an automated email. Please don't reply directly.
                   Questions? Contact <a href="mailto:%s" style="color:#4f46e5;text-decoration:none;">%s</a>.
                 </p>
               </td>
@@ -128,7 +128,7 @@ func verificationEmailTemplate(name, otp, supportEmail string) (string, string, 
 	subject := "Verify your StudyBuddy email"
 	intro := fmt.Sprintf("Hi %s, use the verification code below to confirm your email address and finish setting up your StudyBuddy account.", safeName)
 	content := otpBlockHTML("Verification code", otp, "This code expires in 10 minutes.")
-	outro := "If you didn't request this, you can safely ignore this email — no changes will be made to your account."
+	outro := "If you didn't request this, you can safely ignore this email. No changes will be made to your account."
 
 	htmlBody, textBody := layoutEmail("Verify your email address", "Your StudyBuddy verification code", intro, content, outro, supportEmail)
 	textBody = fmt.Sprintf("Verification code: %s\n\n%s", otp, textBody)
@@ -141,7 +141,7 @@ func resetEmailTemplate(name, otp, supportEmail string) (string, string, string)
 	subject := "Reset your StudyBuddy password"
 	intro := fmt.Sprintf("Hi %s, we received a request to reset the password for your StudyBuddy account. Enter the code below to continue.", safeName)
 	content := otpBlockHTML("Password reset code", otp, "This code expires in 10 minutes.")
-	outro := "If you didn't request a password reset, no action is needed — your password will not be changed. For your security, consider reviewing your account activity."
+	outro := "If you didn't request a password reset, no action is needed. Your password will not be changed. For your security, consider reviewing your account activity."
 
 	htmlBody, textBody := layoutEmail("Reset your password", "Your StudyBuddy password reset code", intro, content, outro, supportEmail)
 	textBody = fmt.Sprintf("Password reset code: %s\n\n%s", otp, textBody)
@@ -195,7 +195,7 @@ func dailyStatsEmailTemplate(name string, minutes, todosCompleted, streak, total
 		statCell("Day streak", fmt.Sprintf("%d", streak)),
 		statCell("Total points", fmt.Sprintf("%d", totalPoints)),
 	)
-	outro := "Keep the streak alive — even a short session counts."
+	outro := "Keep the streak alive. Even a short session counts."
 
 	htmlBody, textBody := layoutEmail("Your daily study summary", fmt.Sprintf("%d minutes, %d tasks on %s", minutes, todosCompleted, date), intro, content, outro, supportEmail)
 	return subject, htmlBody, textBody
@@ -211,7 +211,7 @@ func accountDeletionEmailTemplate(name, otp, supportEmail string) (string, strin
     <td style="background-color:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:24px;text-align:center;">
       <div style="font-size:11px;font-weight:600;color:#b91c1c;letter-spacing:1.4px;text-transform:uppercase;">Deletion code</div>
       <div style="margin-top:10px;font-family:'SF Mono',SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:700;letter-spacing:10px;color:#7f1d1d;">%s</div>
-      <div style="margin-top:12px;font-size:13px;color:#b91c1c;">This code expires in 10 minutes. Deletion is permanent and irreversible — tasks, goals, journals, notes, schedules, messages, and your profile will be removed.</div>
+      <div style="margin-top:12px;font-size:13px;color:#b91c1c;">This code expires in 10 minutes. Deletion is permanent and irreversible: tasks, goals, journals, notes, schedules, messages, and your profile will be removed.</div>
     </td>
   </tr>
 </table>`, html.EscapeString(otp))
