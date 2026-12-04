@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- settingsActivity puts a "Settings" button on StudyGuard's entry in Android's
+     accessibility list that opens Scroll Guard directly. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled|typeViewTextChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:description="@string/studybuddy_shortsblock_accessibility_description"
-    android:notificationTimeout="300" />
+    android:notificationTimeout="300"
+    android:settingsActivity="in.satym.studybuddy.guard.GuardSettingsActivity" />
