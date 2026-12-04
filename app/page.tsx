@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { Anton } from 'next/font/google';
 import Landing from '@/views/Landing';
 import GuestGuard from '@/components/GuestGuard';
 
 export const metadata: Metadata = {
-  title: 'StudyBuddy - AI-Powered Study Planner for Competitive Exams',
+  title: 'StudyBuddy: a study planner for JEE, NEET and UPSC',
   description:
-    'Turn your exam goal into a daily study plan. AI-guided scheduling, focused study timers, progress analytics, and accountability with friends — built for NEET, JEE, UPSC, and other competitive exam prep.',
+    'Set your exam date and plan every day inside the hours you are free. Focus timer, study rooms with friends, and Shorts blocking in the Android app. Free for NEET, JEE, UPSC and other entrance exams.',
   keywords: [
     'study planner',
     'AI study assistant',
@@ -21,9 +22,9 @@ export const metadata: Metadata = {
     canonical: 'https://sbd.satym.in',
   },
   openGraph: {
-    title: 'StudyBuddy - AI-Powered Study Planner for Competitive Exams',
+    title: 'StudyBuddy: a study planner for JEE, NEET and UPSC',
     description:
-      'Turn your exam goal into a daily study plan with AI-guided scheduling, focused study sessions, and progress you can act on.',
+      'Count down to your exam and plan each day inside the hours you are free. Free for JEE, NEET, UPSC and other entrance exams.',
     url: 'https://sbd.satym.in',
     siteName: 'StudyBuddy',
     images: [
@@ -39,17 +40,23 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'StudyBuddy - AI-Powered Study Planner for Competitive Exams',
+    title: 'StudyBuddy: a study planner for JEE, NEET and UPSC',
     description:
-      'Turn your exam goal into a daily study plan with AI-guided scheduling, focused study sessions, and progress you can act on.',
+      'Count down to your exam and plan each day inside the hours you are free. Free for JEE, NEET, UPSC and other entrance exams.',
     images: ['/assets/3d/hero-portal.png'],
   },
 };
 
+// Condensed poster face for the landing page only: it lets a three-digit day
+// count fill a phone screen. Loaded here so the rest of the app never pays for it.
+const anton = Anton({ weight: '400', subsets: ['latin'], variable: '--font-display', display: 'swap' });
+
 export default function Page() {
   return (
     <GuestGuard>
-      <Landing />
+      <div className={anton.variable}>
+        <Landing />
+      </div>
     </GuestGuard>
   );
 }
