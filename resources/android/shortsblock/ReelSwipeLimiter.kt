@@ -15,10 +15,11 @@ import java.util.Locale
  * addictive "just one more" behavior that these feeds encourage.
  *
  * How it works:
- * Every TYPE_VIEW_SCROLLED event in a detected short-form feed increments the
- * swipe counter for today, debounced to 600 ms so a single fling gesture that
- * generates multiple scroll events counts as one swipe. The counter is only
- * incremented while ShortFormDetector reports positive detection.
+ * The accessibility service calls [recordSwipe] once per *distinct* video, as
+ * reported by Scroll Guard's ReelTracker (a change in what is on screen), rather
+ * than once per scroll event — one swipe produces several scroll events, and
+ * captions or ads sliding in produce more. The 600 ms debounce below remains as a
+ * second guard against a single swipe animation counting twice.
  *
  * Privacy:
  * Only a counter is stored; no video titles, URLs, or screen content are persisted.
