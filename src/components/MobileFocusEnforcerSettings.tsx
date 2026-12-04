@@ -189,7 +189,7 @@ export default function MobileFocusEnforcerSettings() {
             className="w-full"
           >
             <ArrowRight className="mr-2 h-4 w-4" />
-            I&apos;ve enabled the permission — continue
+            I&apos;ve enabled the permission. Continue
           </Button>
         </div>
       )}
