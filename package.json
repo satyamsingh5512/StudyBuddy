@@ -24,7 +24,7 @@
     "clean": "bash cleanup.sh"
   },
   "engines": {
-    "node": ">=20.9 <21"
+    "node": "24.x"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.4",

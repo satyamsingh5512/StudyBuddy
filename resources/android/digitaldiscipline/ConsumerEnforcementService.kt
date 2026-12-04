@@ -23,6 +23,8 @@ import android.widget.TextView
 import androidx.annotation.Nullable
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
+import android.app.KeyguardManager
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -43,7 +45,7 @@ class ConsumerEnforcementService : Service() {
     private var windowManager: WindowManager? = null
     private var overlay: LinearLayout? = null
     private var countdownRunnable: Runnable? = null
-    private var interventionPackage: String? = null
+    @Volatile private var interventionPackage: String? = null
 
     private val inspect = object : Runnable {
         override fun run() {
@@ -62,19 +64,24 @@ class ConsumerEnforcementService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!preferences.consumerMonitoringEnabled() || !capabilities.hasUsageAccess() || !capabilities.hasOverlayPermission()) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        // startForeground has to be called on every start, including the one we are
+        // about to refuse. A service started with startForegroundService that stops
+        // without it crashes the whole app ("did not then call startForeground"),
+        // which is what happened when focus started after a permission was revoked.
         createChannel()
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_stat_studybuddy)
-            .setContentTitle("StudyBuddy Digital Discipline")
-            .setContentText("User-enabled consumer focus interventions are active")
+            .setContentTitle("StudyBuddy anti-doomscroll is on")
+            .setContentText("Apps you marked Intervene or Block are interrupted while a focus timer runs")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         startForeground(notificationId, notification)
+        if (!preferences.consumerMonitoringEnabled() || !capabilities.hasUsageAccess() || !capabilities.hasOverlayPermission()) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         handler.removeCallbacks(inspect)
         handler.post(inspect)
         return START_STICKY
@@ -90,16 +97,38 @@ class ConsumerEnforcementService : Service() {
 
     private fun screenInteractive(): Boolean {
         val power = getSystemService(POWER_SERVICE) as? PowerManager
-        return power?.isInteractive ?: false
+        if (power?.isInteractive != true) return false
+        // An overlay cannot draw over the lock screen, and the last app in front is
+        // still reported while the keyguard is up.
+        val keyguard = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
+        return keyguard?.isKeyguardLocked != true
     }
 
+    /** Last app seen coming to the foreground, carried across polls. */
+    private var lastForegroundPackage: String? = null
+
+    /** End of the window the previous poll already read. */
+    private var lastEventQueryMs = 0L
+
+    /**
+     * Returns the app currently in front.
+     *
+     * The old version only looked at the last 15 seconds and returned null when
+     * nothing had changed in that time. Staying inside Instagram produces no new
+     * foreground event, so an app that was already open when focus started — or
+     * that the user simply stayed in — was never noticed. The foreground app is
+     * now remembered between polls and only replaced when a newer event arrives.
+     * The first poll looks back ten minutes to find what is already on screen.
+     */
     private fun foregroundPackage(): String? {
-        val usage = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val usage = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return lastForegroundPackage
         val now = System.currentTimeMillis()
-        val events = usage.queryEvents(now - 15_000L, now)
+        // Overlap by a few seconds: events can be delivered slightly late.
+        val from = if (lastEventQueryMs == 0L || now < lastEventQueryMs) now - 10 * 60_000L else lastEventQueryMs - 5_000L
+        val events = runCatching { usage.queryEvents(from, now) }.getOrNull() ?: return lastForegroundPackage
         val event = UsageEvents.Event()
-        var candidate: String? = null
         var latest = 0L
+        var candidate: String? = null
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val foreground = event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
@@ -109,7 +138,9 @@ class ConsumerEnforcementService : Service() {
                 candidate = event.packageName
             }
         }
-        return candidate
+        lastEventQueryMs = now
+        if (candidate != null) lastForegroundPackage = candidate
+        return lastForegroundPackage
     }
 
     private fun inspectForeground() {

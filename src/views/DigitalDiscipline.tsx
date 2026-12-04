@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useAtomValue } from 'jotai';
 import { AlertTriangle, CheckCircle2, ExternalLink, LockKeyhole, ShieldAlert, Smartphone, Trash2, XCircle } from 'lucide-react';
 import { userAtom } from '@/store/atoms';
@@ -38,6 +39,20 @@ const formatDuration = (milliseconds?: number) => {
   const minutes = Math.floor((seconds % 3600) / 60);
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 };
+
+/**
+ * Common feed apps, so nobody has to know a package name to use anti-doomscroll.
+ * Adding one that is not installed is harmless: it simply never comes to the front.
+ */
+const QUICK_ADD_APPS = [
+  { label: 'Instagram', packageName: 'com.instagram.android' },
+  { label: 'YouTube', packageName: 'com.google.android.youtube' },
+  { label: 'TikTok', packageName: 'com.zhiliaoapp.musically' },
+  { label: 'Facebook', packageName: 'com.facebook.katana' },
+  { label: 'Snapchat', packageName: 'com.snapchat.android' },
+  { label: 'X', packageName: 'com.twitter.android' },
+  { label: 'Reddit', packageName: 'com.reddit.frontpage' },
+] as const;
 
 type PermissionKey = 'usage' | 'overlay' | 'notifications' | 'battery';
 
@@ -159,11 +174,16 @@ export default function DigitalDiscipline() {
     try {
       const next = await setConsumerDigitalDisciplineMonitoring(userId, enabled);
       setDiagnostics(next);
+      const missing = [
+        !next?.usageAccess && 'Usage Access',
+        !next?.overlay && 'Display over other apps',
+      ].filter(Boolean).join(' and ');
       toast({
-        title: enabled && next?.consumerMonitoringEnabled ? 'Consumer Digital Discipline enabled' : 'Consumer Digital Discipline not enabled',
+        title: enabled && next?.consumerMonitoringEnabled ? 'Anti-doomscroll is on' : enabled ? 'Anti-doomscroll is still off' : 'Anti-doomscroll is off',
         description: enabled && !next?.consumerMonitoringEnabled
-          ? 'Usage Access and overlay permission are both required; no monitoring was started.'
-          : enabled ? 'Configured app rules can now show a transparent intervention during an active native focus session.' : 'Consumer monitoring is disabled.',
+          ? `It needs ${missing || 'Usage Access and Display over other apps'}. Grant it in the Permission Center above, then try again.`
+          : enabled ? 'Start a focus timer, then open one of the apps below to see it work.' : 'No app will be interrupted.',
+        variant: enabled && !next?.consumerMonitoringEnabled ? 'destructive' : undefined,
       });
     } catch (error) {
       reportFailure('Consumer monitoring could not be updated.')(error);
@@ -172,36 +192,60 @@ export default function DigitalDiscipline() {
     }
   };
 
-  const addProtectedApp = () => {
-    const normalized = packageName.trim();
-    if (!/^[A-Za-z0-9_.$]+$/.test(normalized)) {
-      toast({ title: 'Enter a package name', description: 'Example: com.instagram.android. StudyBuddy does not request a broad installed-app inventory.', variant: 'destructive' });
-      return;
-    }
-    setApps((current) => [
-      ...current.filter((app) => app.packageName !== normalized),
-      { packageName: normalized, displayName: normalized, category: 'SOCIAL', policy, scheduleType: 'FOCUS_SESSIONS' },
-    ]);
-    setPackageName('');
-  };
-
-  const persistApps = async () => {
+  /**
+   * Saves the rule list on every change. Adding an app used to change page state
+   * only, and nothing reached the device until a separate "Save" button was
+   * pressed — so an app that looked configured was never actually intervened on.
+   */
+  const commitApps = async (next: ProtectedApplication[], message: string) => {
+    const previous = apps;
+    setApps(next);
     setBusy(true);
     try {
-      const saved = await saveProtectedApplications(userId, apps);
-      toast({ title: 'Rules saved locally', description: `${saved} configured app${saved === 1 ? '' : 's'} will use your selected policy during focus.` });
+      await saveProtectedApplications(userId, next);
+      toast({ title: 'Saved on this device', description: message });
     } catch (error) {
+      setApps(previous);
       reportFailure('The protected-app rules could not be saved on this device.')(error);
     } finally {
       setBusy(false);
     }
   };
 
-  const setFlag = async (name: 'usageAnalytics' | 'antiDoomscroll' | 'strictFocus' | 'hardcoreFocus' | 'studyRoomFocus', enabled: boolean) => {
+  const addProtectedApp = (candidate = packageName, label?: string) => {
+    const normalized = candidate.trim();
+    if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(normalized)) {
+      toast({ title: 'Enter a package name', description: 'Example: com.instagram.android. StudyBuddy does not request a broad installed-app inventory.', variant: 'destructive' });
+      return;
+    }
+    const next = [
+      ...apps.filter((app) => app.packageName !== normalized),
+      { packageName: normalized, displayName: label || normalized, category: 'SOCIAL', policy, scheduleType: 'FOCUS_SESSIONS' } as ProtectedApplication,
+    ];
+    setPackageName('');
+    void commitApps(next, `${label || normalized} will be interrupted while a focus timer runs.`);
+  };
+
+  const removeProtectedApp = (target: string) => {
+    void commitApps(apps.filter((app) => app.packageName !== target), `${target} is no longer interrupted.`);
+  };
+
+  const setFlag = async (name: 'usageAnalytics' | 'antiDoomscroll', enabled: boolean) => {
     setBusy(true);
     try {
       const next = await setDigitalDisciplineFeatureFlags(userId, { [name]: enabled });
       setDiagnostics(next);
+      if (name === 'antiDoomscroll' && enabled && !next?.featureFlags?.antiDoomscroll) {
+        const missing = [
+          !next?.usageAccess && 'Usage Access',
+          !next?.overlay && 'Display over other apps',
+        ].filter(Boolean).join(' and ');
+        toast({
+          title: 'Anti-doomscroll is still off',
+          description: `It needs ${missing || 'Usage Access and Display over other apps'}. Grant it in the Permission Center above, then switch it on again.`,
+          variant: 'destructive',
+        });
+      }
     } catch (error) {
       reportFailure('That setting could not be changed.')(error);
     } finally {
@@ -310,22 +354,24 @@ export default function DigitalDiscipline() {
 
       <Card><CardHeader><CardTitle className="flex items-center justify-between gap-3">Permission Center <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void refresh()}>Refresh</Button></CardTitle></CardHeader><CardContent className="space-y-3">
         {permissions.map((permission) => <div key={permission.key} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline p-3"><div className="min-w-0 flex-1"><p className="flex items-center gap-2 text-sm font-semibold">{permission.granted ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />}{permission.name}: {permission.granted ? 'Granted' : 'Not Granted'}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{permission.why}</p></div><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void openPermission(permission.key)}>{permission.granted ? 'Verify' : 'Open Settings'} <ExternalLink className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></Button></div>)}
-        <p className="text-xs text-muted-foreground">Accessibility: not used. StudyBuddy currently registers no AccessibilityService and does not read screen content or perform autonomous actions.</p>
+        <p className="text-xs text-muted-foreground">Shorts/Reels blocking inside YouTube and Instagram uses Android Accessibility and is set up separately in <Link href="/focus-tools" className="underline">Focus tools</Link>. The anti-doomscroll below only needs Usage Access and the overlay.</p>
       </CardContent></Card>
 
-      <Card><CardHeader><CardTitle>Consumer Anti-Doomscroll</CardTitle></CardHeader><CardContent className="space-y-4"><div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-sm"><p className="font-medium">Supported consumer action: visible intervention and return to StudyBuddy</p><p className="mt-1 text-xs leading-5 text-muted-foreground">During an active local focus session, a configured app with <strong>Intervene</strong> or <strong>Block</strong> policy receives a deterministic 10-second overlay. “Block” means the same consumer intervention unless this device has separately provisioned managed-device authority; it does not force-stop the app.</p></div>
-        <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy || diagnostics?.consumerMonitoringEnabled} onClick={() => void updateConsumerMonitoring(true)}>Enable consumer monitoring</Button><Button type="button" variant="outline" disabled={busy || !diagnostics?.consumerMonitoringEnabled} onClick={() => void updateConsumerMonitoring(false)}>Disable consumer monitoring</Button></div>
-        <div className="grid gap-3 rounded-xl border border-hairline p-3 sm:grid-cols-[1fr_auto_auto]"><div><Label htmlFor="protected-package">Protected app package</Label><Input id="protected-package" value={packageName} onChange={(event) => setPackageName(event.target.value)} placeholder="com.instagram.android" autoCapitalize="none" autoCorrect="off" /></div><div><Label htmlFor="protected-policy">Policy</Label><select id="protected-policy" value={policy} onChange={(event) => setPolicy(event.target.value as ProtectedAppPolicy)} className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="WARN">Warn</option><option value="INTERVENE">Intervene</option><option value="BLOCK">Block (managed only when available)</option><option value="ALLOW">Allow</option></select></div><Button type="button" className="self-end" variant="outline" onClick={addProtectedApp}>Add</Button></div>
-        <ul className="space-y-2">{apps.map((app) => <li key={app.packageName} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-hairline p-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{app.displayName || app.packageName}</p><p className="truncate font-mono text-xs text-muted-foreground">{app.packageName} · {app.policy.toLowerCase()} during focus</p></div><Button type="button" size="icon" variant="ghost" aria-label={`Remove ${app.packageName}`} onClick={() => setApps((current) => current.filter((candidate) => candidate.packageName !== app.packageName))}><XCircle className="h-4 w-4" aria-hidden="true" /></Button></li>)}</ul>
-        <Button type="button" disabled={busy} onClick={() => void persistApps()}>Save protected-app rules</Button>
+      <Card><CardHeader><CardTitle>Anti-doomscroll</CardTitle></CardHeader><CardContent className="space-y-4"><div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-sm"><p className="font-medium">While a focus timer is running, opening an app below shows a 10-second pause and then returns you to StudyBuddy.</p><p className="mt-1 text-xs leading-5 text-muted-foreground">It does nothing outside a focus session. For Shorts/Reels blocking at any time, use <Link href="/focus-tools" className="underline">Focus tools</Link>. “Block” behaves like Intervene unless this device is provisioned as a managed device; it does not force-stop the app.</p></div>
+        <ul className="space-y-1 text-sm" aria-label="Anti-doomscroll readiness">{([
+          [diagnostics?.usageAccess ?? false, 'Usage Access granted'],
+          [diagnostics?.overlay ?? false, 'Display over other apps granted'],
+          [diagnostics?.consumerMonitoringEnabled ?? false, 'Anti-doomscroll switched on'],
+          [apps.some((app) => app.policy === 'INTERVENE' || app.policy === 'BLOCK'), 'At least one app set to Intervene or Block'],
+        ] as const).map(([ok, label]) => <li key={label} className="flex items-center gap-2">{ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />}<span className={ok ? '' : 'font-medium'}>{label}{ok ? '' : ' — needed'}</span></li>)}</ul>
+        <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy || diagnostics?.consumerMonitoringEnabled} onClick={() => void updateConsumerMonitoring(true)}>Turn on anti-doomscroll</Button><Button type="button" variant="outline" disabled={busy || !diagnostics?.consumerMonitoringEnabled} onClick={() => void updateConsumerMonitoring(false)}>Turn off</Button></div>
+        <div><p className="mb-2 text-xs text-muted-foreground">Quick add</p><div className="flex flex-wrap gap-2">{QUICK_ADD_APPS.filter((preset) => !apps.some((app) => app.packageName === preset.packageName)).map((preset) => <Button key={preset.packageName} type="button" size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={() => addProtectedApp(preset.packageName, preset.label)}>+ {preset.label}</Button>)}</div></div>
+        <div className="grid gap-3 rounded-xl border border-hairline p-3 sm:grid-cols-[1fr_auto_auto]"><div><Label htmlFor="protected-package">Other app (package name)</Label><Input id="protected-package" value={packageName} onChange={(event) => setPackageName(event.target.value)} placeholder="com.example.app" autoCapitalize="none" autoCorrect="off" /></div><div><Label htmlFor="protected-policy">Policy</Label><select id="protected-policy" value={policy} onChange={(event) => setPolicy(event.target.value as ProtectedAppPolicy)} className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="INTERVENE">Intervene</option><option value="BLOCK">Block (managed only when available)</option><option value="WARN">Warn (log only, no pause)</option><option value="ALLOW">Allow</option></select></div><Button type="button" className="self-end" variant="outline" disabled={busy} onClick={() => addProtectedApp()}>Add</Button></div>
+        <ul className="space-y-2">{apps.map((app) => <li key={app.packageName} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-hairline p-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{app.displayName || app.packageName}</p><p className="truncate font-mono text-xs text-muted-foreground">{app.packageName} · {app.policy.toLowerCase()} during focus</p></div><Button type="button" size="icon" variant="ghost" disabled={busy} aria-label={`Remove ${app.packageName}`} onClick={() => removeProtectedApp(app.packageName)}><XCircle className="h-4 w-4" aria-hidden="true" /></Button></li>)}</ul>
       </CardContent></Card>
 
-      <Card><CardHeader><CardTitle>Focus and rollout controls</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">{([
+      <Card><CardHeader><CardTitle>Usage analytics</CardTitle></CardHeader><CardContent className="grid gap-3">{([
         ['usageAnalytics', 'Usage analytics', 'Aggregate UsageStats locally every six hours when Usage Access is granted.'],
-        ['antiDoomscroll', 'Anti-doomscroll', 'Enables user-configured deterministic rule evaluation.'],
-        ['strictFocus', 'Strict Focus', 'Makes native focus available alongside existing StudyBuddy sessions.'],
-        ['hardcoreFocus', 'Hardcore Focus', 'Requires a Keystore-protected local unlock credential and managed capability for strong enforcement.'],
-        ['studyRoomFocus', 'Study Room Focus', 'Associates a joined room session with locally calculated focus time.'],
       ] as const).map(([key, title, detail]) => <div key={key} className="flex items-start justify-between gap-3 rounded-xl border border-hairline p-3"><div><p className="text-sm font-semibold">{title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p></div><Button type="button" size="sm" variant={diagnostics?.featureFlags?.[key] ? 'default' : 'outline'} disabled={busy} onClick={() => void setFlag(key, !diagnostics?.featureFlags?.[key])}>{diagnostics?.featureFlags?.[key] ? 'On' : 'Off'}</Button></div>)}</CardContent></Card>
 
       <Card><CardHeader><CardTitle>Home screen and reminders</CardTitle></CardHeader><CardContent className="space-y-4">
