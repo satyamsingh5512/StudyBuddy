@@ -1,0 +1,141 @@
+/*
+ * Landing page identity. Scoped to `.root` so nothing here leaks into the app.
+ *
+ * Palette (WCAG AA checked):
+ *   paper   warm exam-paper off-white, so the page reads as a printed timetable, not a SaaS canvas
+ *   ink     near-black text
+ *   blue    StudyBuddy's existing brand blue (#1d4dff), the action colour
+ *   red     the deadline accent, used ONLY for the days-left number and "cut" marks
+ * The page has a fixed identity: it is always light (owner's decision), and a
+ * visitor's saved app theme or accent does not restyle it.
+ */
+.root {
+  --paper: #f3efe6;
+  --paper-2: #e3ddd0;
+  --ink: #111111;
+  --ink-soft: #4a4740;
+  --blue: #1d4dff;
+  --on-blue: #ffffff;
+  --red: #c81e14;
+  --line: rgb(17 17 17 / 0.16);
+  --line-strong: rgb(17 17 17 / 0.4);
+
+  /* The phone band is a blue flood. */
+  --band: #1d4dff;
+  --on-band: #ffffff;
+  --on-band-soft: #dbe3ff;
+
+  /* Native controls (date picker, select, scrollbars) stay light even when
+     the app is in dark mode. */
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+/* Condensed poster face: makes a 3-digit day count fill the screen on a phone. */
+.display {
+  font-family: var(--font-display), Impact, 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+}
+
+/* The app's own face, used for times and labels so a 16:00 lines up like a timetable. */
+.mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.root :where(a[href], button:not(:disabled), select, label[for], input[type='date']) {
+  cursor: pointer;
+}
+
+.root :where(button:disabled) {
+  cursor: not-allowed;
+}
+
+.root :where(a, button, select, input):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.band :where(a, button):focus-visible {
+  outline-color: var(--on-band);
+}
+
+/* Unavailable time, drawn the way paper planners strike out a slot. */
+.busy {
+  background-color: var(--paper-2);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 7px,
+    var(--line) 7px 8px
+  );
+}
+
+/* OMR bubble: the identity motif. Filled = done / chosen, ring = open. */
+.bubble {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  flex: none;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+}
+
+.bubbleFilled {
+  background: currentColor;
+}
+
+.primary {
+  background: var(--blue);
+  color: var(--on-blue);
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.primary:hover {
+  filter: brightness(1.08);
+}
+
+.primary:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.secondary {
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.secondary:hover {
+  background: rgb(127 127 127 / 0.12);
+}
+
+.secondary:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.field {
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.field:hover {
+  background: rgb(127 127 127 / 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary,
+  .secondary {
+    transition: none;
+  }
+}
