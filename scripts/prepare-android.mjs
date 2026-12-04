@@ -44,6 +44,8 @@ const activeBlocksSourceDir = path.join(nativeSourceDir, 'activeblocks');
 const activeBlocksTargetDir = path.join(javaDir, 'activeblocks');
 const toolkitSourceDir = path.join(nativeSourceDir, 'toolkit');
 const toolkitTargetDir = path.join(javaDir, 'toolkit');
+const guardSourceDir = path.join(nativeSourceDir, 'guard');
+const guardTargetDir = path.join(javaDir, 'guard');
 const toolkitTestSourceDir = path.join(nativeSourceDir, 'toolkit-tests');
 const toolkitTestTargetDir = path.join(appRoot, 'src/test/java/in/satym/studybuddy/toolkit');
 const resTargetDir = path.join(appRoot, 'src/main/res');
@@ -197,6 +199,8 @@ manifest = addPermission(manifest, 'android.permission.SYSTEM_ALERT_WINDOW');
 manifest = addPermission(manifest, 'android.permission.FOREGROUND_SERVICE');
 manifest = addPermission(manifest, 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE');
 manifest = addPermission(manifest, 'android.permission.POST_NOTIFICATIONS');
+// Scroll Guard's mindful pause gives a 40 ms haptic cue. Normal permission, no prompt.
+manifest = addPermission(manifest, 'android.permission.VIBRATE');
 if (manifest.includes('android:allowBackup="true"')) {
   manifest = manifest.replace('android:allowBackup="true"', 'android:allowBackup="false"');
 } else if (!manifest.includes('android:allowBackup=')) {
@@ -469,8 +473,61 @@ const toolkitMarkerEnd = '<!-- /StudyBuddy study toolkit -->';
                 <action android:name="in.satym.studybuddy.activeblocks.HIDE_TODAY" />
             </intent-filter>
         </receiver>
+        <!-- Scroll Guard. The pause and the prompt run in their own task so finishing them
+             returns the user to the feed app underneath. GuardSettingsActivity is exported
+             because Android's accessibility settings launch it from StudyGuard's entry; it
+             only shows settings and still refuses to loosen anything under strict mode. -->
+        <activity
+            android:name=".guard.MindfulPauseActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity="in.satym.studybuddy.guard.pause"
+            android:theme="@style/StudyBuddyGuardTheme" />
+        <activity
+            android:name=".guard.IntentPromptActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity="in.satym.studybuddy.guard.prompt"
+            android:theme="@style/StudyBuddyGuardSheetTheme" />
+        <activity
+            android:name=".guard.GuardSettingsActivity"
+            android:exported="true"
+            android:label="@string/studybuddy_guard_title"
+            android:taskAffinity="in.satym.studybuddy.guard.settings"
+            android:theme="@style/StudyBuddyGuardTheme" />
+        <service
+            android:name=".guard.NotificationGuardService"
+            android:exported="true"
+            android:label="@string/studybuddy_guard_notification_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         ${toolkitMarkerEnd}`;
   manifest = regenerateApplicationBlock(manifest, toolkitMarkerStart, toolkitMarkerEnd, components);
+}
+
+// Long-press shortcut on the launcher icon that opens Scroll Guard natively. Inserted once
+// into the MainActivity element; the includes() check keeps repeated runs byte-identical.
+{
+  const shortcutsResource = '@xml/studybuddy_guard_shortcuts';
+  if (!manifest.includes(shortcutsResource)) {
+    const activityAt = manifest.indexOf('android:name=".MainActivity"');
+    const activityEnd = activityAt === -1 ? -1 : manifest.indexOf('</activity>', activityAt);
+    if (activityEnd === -1) {
+      console.error('Unable to find the MainActivity element while adding the Scroll Guard shortcut.');
+      process.exit(1);
+    }
+    manifest =
+      manifest.slice(0, activityEnd) +
+      `    <meta-data android:name="android.app.shortcuts" android:resource="${shortcutsResource}" />\n        ` +
+      manifest.slice(activityEnd);
+  }
 }
 
 // USE_EXACT_ALARM is deliberately NOT requested. Google Play restricts it to apps
@@ -629,6 +686,7 @@ function copyJvmTests(source, target) {
 copyFeaturePackage(focusLauncherSourceDir, focusLauncherTargetDir);
 copyFeaturePackage(activeBlocksSourceDir, activeBlocksTargetDir);
 copyFeaturePackage(toolkitSourceDir, toolkitTargetDir);
+copyFeaturePackage(guardSourceDir, guardTargetDir);
 copyDirectory(digitalDisciplineSourceDir, digitalDisciplineTargetDir);
 copyJvmTests(digitalDisciplineTestSourceDir, digitalDisciplineTestTargetDir);
 // Pure-logic JUnit tests for the toolkit: Zen schedule maths, reminder maths, app-limit
