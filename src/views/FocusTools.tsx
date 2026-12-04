@@ -24,6 +24,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useAtom } from 'jotai';
 import { userAtom } from '@/store/atoms';
 import { useToast } from '@/components/ui/use-toast';
@@ -191,6 +192,12 @@ export default function FocusTools() {
         <p className="text-sm text-muted-foreground">
           Device-level tools that protect study time: ambient sound, scheduled quiet hours, gentle
           nudges, short-form feed blocking, per-app limits, and a stripped-back home screen.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          <Link href="/notification-inbox" className="underline underline-offset-2">
+            Open the notification inbox
+          </Link>{' '}
+          to hold distracting alerts until you choose to read them.
         </p>
       </header>
 
