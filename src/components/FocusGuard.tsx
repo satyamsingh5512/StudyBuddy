@@ -142,7 +142,7 @@ export default function FocusGuard() {
       void hapticNotify();
       toastRef.current({
         title: '🔒 Focus session is live',
-        description: 'Put your phone down — your timer is running on another device.',
+        description: 'Put your phone down. Your timer is running on another device.',
         duration: 6000,
       });
     }
@@ -239,7 +239,7 @@ export default function FocusGuard() {
           </Button>
         </div>
         <p className="text-[11px] text-zinc-300">
-          Tip: open the StudyBuddy timer on this phone instead — using the same app never triggers
+          Tip: open the StudyBuddy timer on this phone instead. Using the same app never triggers
           this warning. Device {myDeviceId().slice(0, 8)}…
         </p>
       </div>
