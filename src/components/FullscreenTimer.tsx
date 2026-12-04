@@ -199,7 +199,7 @@ export default function FullscreenTimer({ isOpen, onClose, selectedSubject }: Fu
       }
       toast({
         title: 'Session saved offline',
-        description: 'Stored on this device — will sync when connection is restored',
+        description: 'Stored on this device. It will sync when the connection is restored',
       });
     }
   }, [setUser, toast, selectedSubject]);
@@ -375,7 +375,7 @@ export default function FullscreenTimer({ isOpen, onClose, selectedSubject }: Fu
     toast({
       title: 'Timer updated',
       description: tempUnlimitedTimer
-        ? 'Unlimited mode enabled — the timer will count up with no cap.'
+        ? 'Unlimited mode enabled. The timer will count up with no cap.'
         : `Focus duration set to ${clamped} minutes`,
     });
   };
