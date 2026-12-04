@@ -12,7 +12,9 @@ jobs:
     steps:
       - name: Ping Render Health Endpoint
         env:
-          HEALTHCHECK_URL: https://studybuddy-go-backend.onrender.com/api/health/live
+          # Set the repo variable RENDER_HEALTHCHECK_URL if Render assigned a
+          # different hostname (it adds a suffix when the name is taken).
+          HEALTHCHECK_URL: ${{ vars.RENDER_HEALTHCHECK_URL || 'https://studybuddy-go-backend.onrender.com/api/health/live' }}
         run: |
           set -euo pipefail
           STATUS_CODE=$(curl -sS -L \
