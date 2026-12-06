@@ -10,7 +10,6 @@ export {
 } from './GlassCard';
 export { GlassButton, type GlassButtonProps } from './GlassButton';
 export { GlassModal, type GlassModalProps } from './GlassModal';
-export { AmbientBackground } from './AmbientBackground';
 export {
   glassStaggerContainer,
   glassEntranceItem,
