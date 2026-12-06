@@ -192,7 +192,8 @@ export default function Layout({ children }: LayoutProps) {
 
         {mobileMenuOpen && (
           <div
-            className="md:hidden fixed inset-0 bg-background/40 backdrop-blur-sm z-30 transition-opacity duration-300"
+            className="md:hidden fixed inset-0 bg-background/70 z-30 transition-opacity duration-300"
+            aria-hidden="true"
             onClick={() => setMobileMenuOpen(false)}
           />
         )}
