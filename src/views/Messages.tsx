@@ -236,7 +236,7 @@ export default function Messages() {
             />
           ) : messagesData.length === 0 ? (
             <div className="flex items-center justify-center h-full">
-              <p className="text-muted-foreground">No messages yet. Say hi! 👋</p>
+              <p className="text-muted-foreground">No messages yet. Write the first one below.</p>
             </div>
           ) : (
             <>
