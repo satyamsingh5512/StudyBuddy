@@ -118,6 +118,7 @@ function SlotRow({ slot, type, onChange, onRemove, onApplyAll }: SlotRowProps) {
           <input
             type="time"
             value={slot.startTime}
+            aria-label={type === 'free' ? 'Free from' : 'Busy from'}
             onChange={(e) => onChange(slot.id, 'startTime', e.target.value)}
             className="bg-background border border-border/60 rounded-lg px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-28"
           />
@@ -125,6 +126,7 @@ function SlotRow({ slot, type, onChange, onRemove, onApplyAll }: SlotRowProps) {
           <input
             type="time"
             value={slot.endTime}
+            aria-label={type === 'free' ? 'Free until' : 'Busy until'}
             onChange={(e) => onChange(slot.id, 'endTime', e.target.value)}
             className="bg-background border border-border/60 rounded-lg px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-28"
           />
@@ -134,6 +136,7 @@ function SlotRow({ slot, type, onChange, onRemove, onApplyAll }: SlotRowProps) {
         {type === 'blocked' && (
           <input
             placeholder="e.g. College, Lunch"
+            aria-label="What you are busy with"
             value={slot.label ?? ''}
             onChange={(e) => onChange(slot.id, 'label', e.target.value)}
             className="flex-1 min-w-24 bg-background border border-border/60 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
@@ -143,19 +146,23 @@ function SlotRow({ slot, type, onChange, onRemove, onApplyAll }: SlotRowProps) {
         <div className="flex items-center gap-1 ml-auto">
           {/* Apply to all week */}
           <button
+            type="button"
             onClick={() => onApplyAll(slot)}
             title="Copy this time slot to all 7 days"
+            aria-label="Copy this time slot to all 7 days"
             className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors border border-transparent hover:border-primary/20"
           >
-            <Copy className="h-3 w-3" />
+            <Copy className="h-3 w-3" aria-hidden="true" />
             <span className="hidden sm:inline">All week</span>
           </button>
           {/* Remove */}
           <button
+            type="button"
             onClick={() => onRemove(slot.id)}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+            aria-label="Remove this time slot"
+            className="p-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -389,7 +396,7 @@ export default function AvailabilitySetup({ open, onOpenChange, initialData, onS
       }
       return next;
     });
-    toast({ title: '📋 Applied to all 7 days', description: `${slot.startTime}–${slot.endTime} copied to the whole week.` });
+    toast({ title: 'Copied to every day', description: `${slot.startTime}–${slot.endTime} is now set for all 7 days.` });
   };
 
   // Clear entire week
@@ -402,11 +409,11 @@ export default function AvailabilitySetup({ open, onOpenChange, initialData, onS
     const { freeBlocks, blockedSlots } = weekToBlocks(week);
     try {
       await upsert.mutateAsync({ freeBlocks, blockedSlots, wakeTime, sleepTime });
-      toast({ title: '✅ Availability saved!', description: 'The AI will now plan around your schedule.' });
+      toast({ title: 'Availability saved', description: 'New plans will fit inside your free times.' });
       onOpenChange(false);
       onSaved?.();
     } catch {
-      toast({ title: 'Failed to save', description: 'Please try again.', variant: 'destructive' });
+      toast({ title: 'Could not save availability', description: 'Check your connection and try again.', variant: 'destructive' });
     }
   };
 
@@ -430,7 +437,7 @@ export default function AvailabilitySetup({ open, onOpenChange, initialData, onS
             <div>
               <h2 className="text-lg font-bold">Weekly Availability</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Set free/blocked times per day — AI schedules only within free windows
+                Mark when you are free and when you are busy. Generated plans only use the free times.
               </p>
             </div>
           </div>
