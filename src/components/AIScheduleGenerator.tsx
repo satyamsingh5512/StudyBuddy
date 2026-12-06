@@ -2,19 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Calendar,
   ChevronDown,
   Clock3,
   Eraser,
   History,
   Lightbulb,
-  PencilLine,
   Search,
   CalendarPlus,
   Trash2,
   X,
 } from 'lucide-react';
-import { GlassCard, GlassCardContent, GlassCardHeader } from '@/components/dashboard/glass/GlassCard';
+import { GlassCard, GlassCardContent } from '@/components/dashboard/glass/GlassCard';
 import { useGenerateSchedule, useSchedules, type Schedule } from '@/lib/queries';
 import { useToast } from '@/components/ui/use-toast';
 import {
@@ -27,16 +25,35 @@ import {
 } from '@/lib/schedulePromptHistory';
 import { cn } from '@/lib/utils';
 
-const PROMPT_SUGGESTIONS = [
-  'Create a full-day DSA practice schedule. I have Arrays, Binary Trees, and Dynamic Programming to cover.',
-  'Plan my JEE revision for today: Physics (Mechanics), Chemistry (Organic), Maths (Integration).',
-  'I have 4 hours free. Give me a UPSC GS schedule covering Polity, History, and Current Affairs.',
-  'Schedule a mix of NEET subjects: Biology (Genetics), Chemistry (p-block), Physics (Optics).',
-  'I have a mock test tomorrow. Create a high-intensity revision plan for today.',
+// Each example names subjects, topics and a time limit, which is what the
+// planner needs; they double as a hint for how to write a request.
+const PROMPT_SUGGESTIONS: Array<{ label: string; prompt: string }> = [
+  {
+    label: 'JEE revision',
+    prompt: 'JEE revision: Physics (Mechanics), Chemistry (Organic), Maths (Integration). 50-minute blocks with 10-minute breaks.',
+  },
+  {
+    label: 'NEET mix',
+    prompt: 'NEET: Biology (Genetics), Chemistry (p-block), Physics (Optics). Start with the hardest topic.',
+  },
+  {
+    label: 'UPSC, 4 hours',
+    prompt: 'I have 4 hours free. UPSC GS: Polity, Modern History and Current Affairs.',
+  },
+  {
+    label: 'Mock test tomorrow',
+    prompt: 'Mock test tomorrow. Revise weak topics, one timed practice set, and stop by 10 PM.',
+  },
+  {
+    label: 'DSA practice',
+    prompt: 'DSA practice: Arrays, Binary Trees, Dynamic Programming. Two problems per topic.',
+  },
 ];
 
 interface AIScheduleGeneratorProps {
   onGenerated: (schedule: Schedule) => void;
+  /** Shown when a plan already exists, so the user can back out of replanning. */
+  onCancel?: () => void;
   selectedDate: string;
 }
 
@@ -66,14 +83,13 @@ function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export default function AIScheduleGenerator({ onGenerated, selectedDate }: AIScheduleGeneratorProps) {
+export default function AIScheduleGenerator({ onGenerated, onCancel, selectedDate }: AIScheduleGeneratorProps) {
   const { toast } = useToast();
   const generate = useGenerateSchedule();
   const { data: pastSchedules = [] } = useSchedules();
 
   const [prompt, setPrompt] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [showHistory, setShowHistory] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
   const [historyFilter, setHistoryFilter] = useState('');
   const [localHistory, setLocalHistory] = useState<PromptHistoryEntry[]>([]);
   const [expandedHistory, setExpandedHistory] = useState(false);
@@ -130,12 +146,12 @@ export default function AIScheduleGenerator({ onGenerated, selectedDate }: AISch
       setLocalHistory(savePromptToHistory(prompt.trim(), selectedDate));
       onGenerated(result);
       toast({
-        title: 'Schedule generated',
-        description: `${result.items.length} tasks planned for ${formatDate(selectedDate)}.`,
+        title: 'Plan ready',
+        description: `${result.items.length} blocks for ${formatDate(selectedDate)}.`,
       });
     } catch (err: any) {
       toast({
-        title: 'Generation failed',
+        title: 'Could not make the plan',
         description: err?.message ?? 'Check your connection and try again.',
         variant: 'destructive',
       });
@@ -145,165 +161,142 @@ export default function AIScheduleGenerator({ onGenerated, selectedDate }: AISch
   const canGenerate = prompt.trim().length > 0 && !generate.isPending;
 
   return (
-    <GlassCard className="overflow-hidden border-border/60">
-      <GlassCardHeader className="border-b border-border/40 bg-muted/30 pb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-background">
-            <CalendarPlus className="h-4 w-4 text-primary" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold leading-tight">Create study plan</h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Describe your day. AI builds a time-blocked schedule.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">
-              <Calendar className="h-3.5 w-3.5" />
-              {formatDate(selectedDate)}
-            </span>
-            {history.length > 0 && (
-              <span className="hidden rounded-md bg-secondary px-2 py-1 text-[11px] font-medium text-muted-foreground sm:inline">
-                {history.length} saved
-              </span>
-            )}
-          </div>
-        </div>
-      </GlassCardHeader>
-
-      <GlassCardContent className="space-y-4 pt-4">
-        {/* Editor */}
+    <GlassCard className="overflow-hidden">
+      <GlassCardContent className="space-y-4 p-4 sm:p-5">
         <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <label htmlFor="schedule-prompt" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Instructions
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="schedule-prompt" className="text-sm font-medium">
+              What do you want to study on {formatDate(selectedDate)}?
             </label>
             {prompt && (
               <button
+                type="button"
                 onClick={() => setPrompt('')}
                 disabled={generate.isPending}
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40"
+                className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40"
               >
-                <Eraser className="h-3 w-3" />
+                <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear
               </button>
             )}
           </div>
-          <div className="relative">
-            <textarea
-              id="schedule-prompt"
-              ref={textareaRef}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && canGenerate) {
-                  e.preventDefault();
-                  void handleGenerate();
-                }
-              }}
-              placeholder={`For ${formatDate(selectedDate)}: subjects, topics, free hours, breaks…
+          <textarea
+            id="schedule-prompt"
+            ref={textareaRef}
+            value={prompt}
+            maxLength={2000}
+            aria-describedby="schedule-prompt-hint"
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && canGenerate) {
+                e.preventDefault();
+                void handleGenerate();
+              }
+            }}
+            placeholder="Subjects and topics, how long you have, and anything to avoid. For example: Physics optics and Maths calculus, free 4 PM to 9 PM, a break every hour."
+            rows={4}
+            disabled={generate.isPending}
+            className={cn(
+              'w-full resize-y rounded-lg border border-border bg-background px-3.5 py-3',
+              'text-base leading-relaxed text-foreground placeholder:text-muted-foreground sm:text-sm',
+              'focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30',
+              'min-h-28 max-h-64 transition-colors',
+              generate.isPending && 'cursor-not-allowed opacity-60'
+            )}
+          />
+          <p id="schedule-prompt-hint" className="mt-1.5 text-xs text-muted-foreground">
+            Fitted into your free hours. Ctrl or ⌘ + Enter also makes the plan.
+          </p>
+        </div>
 
-Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, short break every 90 min."`}
-              rows={5}
-              disabled={generate.isPending}
-              className={cn(
-                'w-full resize-y rounded-lg border border-border/70 bg-background px-3.5 py-3',
-                'text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/60',
-                'focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/15',
-                'min-h-28 max-h-64 transition-colors',
-                generate.isPending && 'cursor-not-allowed opacity-60'
-              )}
-            />
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>{prompt.length} / 2000 · ⌘/Ctrl + Enter to generate</span>
-            {generate.isPending && <span className="font-medium text-primary">Generating…</span>}
+        <div>
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+            Start from an example
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {PROMPT_SUGGESTIONS.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                title={s.prompt}
+                onClick={() =>
+                  loadIntoEditor({ prompt: s.prompt, date: selectedDate, createdAt: new Date().toISOString(), source: 'local' })
+                }
+                disabled={generate.isPending}
+                className="min-h-9 rounded-lg border border-border px-3 text-xs font-medium transition-colors hover:border-foreground/30 hover:bg-secondary disabled:opacity-50"
+              >
+                {s.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={generate.isPending}
+              className="h-11 rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-50"
+            >
+              Keep current plan
+            </button>
+          )}
           <button
+            type="button"
             onClick={() => void handleGenerate()}
             disabled={!canGenerate}
             className={cn(
-              'inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold',
+              'inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold sm:min-w-44',
               'bg-primary text-primary-foreground transition-colors hover:bg-primary/90',
-              'active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50'
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'disabled:cursor-not-allowed disabled:opacity-50'
             )}
           >
             {generate.isPending ? (
               <>
-                <span className="h-4 w-4 flex-shrink-0 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-                Building schedule…
+                <span
+                  className="h-4 w-4 flex-shrink-0 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground"
+                  aria-hidden="true"
+                />
+                Making the plan…
               </>
             ) : (
               <>
                 <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                Generate schedule
+                {onCancel ? 'Make a new plan' : 'Make the plan'}
               </>
             )}
           </button>
-          <button
-            onClick={() => setShowSuggestions((p) => !p)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/70 bg-background px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Lightbulb className="h-4 w-4" />
-            Ideas
-            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showSuggestions && 'rotate-180')} />
-          </button>
         </div>
-
-        {showSuggestions && (
-          <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-dashed border-border/70 bg-muted/30 p-2.5">
-            {PROMPT_SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                onClick={() => loadIntoEditor({ prompt: s, date: selectedDate, createdAt: new Date().toISOString(), source: 'local' })}
-                className="rounded-md px-2.5 py-2 text-left text-xs leading-relaxed text-muted-foreground hover:bg-background hover:text-foreground"
-              >
-                <span className="mr-1.5 font-semibold text-primary">+</span>
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-
         {generate.isPending && (
-          <div className="space-y-2 rounded-lg border border-border/50 bg-muted/30 p-3" aria-live="polite">
-            {[92, 78, 85].map((w, i) => (
-              <div
-                key={i}
-                className="h-2 animate-pulse rounded-full bg-muted-foreground/20"
-                style={{ width: `${w}%`, animationDelay: `${i * 0.15}s` }}
-              />
-            ))}
-            <p className="pt-1 text-center text-[11px] text-muted-foreground">
-              Reading your availability and placing study blocks…
-            </p>
-          </div>
+          <p className="text-right text-xs text-muted-foreground" role="status">
+            Fitting blocks into your free hours. This usually takes a few seconds.
+          </p>
         )}
 
         {/* History */}
         <div className="rounded-lg border border-border/60">
           <button
+            type="button"
             onClick={() => setShowHistory((p) => !p)}
-            className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left"
+            className="flex min-h-11 w-full items-center gap-2 px-3.5 text-left"
             aria-expanded={showHistory}
           >
-            <History className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-semibold">Previous prompts</span>
+            <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <span className="text-sm font-medium">Earlier requests</span>
             <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
               {filteredHistory.length}
             </span>
-            <ChevronDown className={cn('ml-auto h-4 w-4 text-muted-foreground transition-transform', showHistory && 'rotate-180')} />
+            <ChevronDown className={cn('ml-auto h-4 w-4 text-muted-foreground transition-transform', showHistory && 'rotate-180')} aria-hidden="true" />
           </button>
 
           {showHistory && (
             <div className="border-t border-border/50 px-3.5 py-3">
               {history.length === 0 ? (
                 <p className="rounded-md bg-muted/40 px-3 py-3 text-center text-xs text-muted-foreground">
-                  No previous prompts yet. Your recent instructions will appear here for quick reuse.
+                  Nothing yet. Requests you send are kept here so you can reuse them.
                 </p>
               ) : (
                 <>
@@ -313,7 +306,8 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
                       <input
                         value={historyFilter}
                         onChange={(e) => setHistoryFilter(e.target.value)}
-                        placeholder="Search previous prompts…"
+                        placeholder="Search earlier requests"
+                        aria-label="Search earlier requests"
                         className="w-full rounded-md border border-border/60 bg-background py-1.5 pl-8 pr-7 text-xs focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/15"
                       />
                       {historyFilter && (
@@ -327,8 +321,10 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
                       )}
                     </div>
                     <button
+                      type="button"
                       onClick={handleClearHistory}
                       title="Clear history on this device"
+                      aria-label="Clear history on this device"
                       className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -338,18 +334,19 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
 
                   {filteredHistory.length === 0 ? (
                     <p className="py-2 text-center text-xs text-muted-foreground">
-                      No prompts match “{historyFilter}”.
+                      No requests match “{historyFilter}”.
                     </p>
                   ) : (
                     <ul className="space-y-1.5">
                       {visibleHistory.map((entry) => (
                         <li
                           key={`${entry.createdAt}-${entry.prompt.slice(0, 24)}`}
-                          className="group flex items-start gap-2 rounded-md border border-transparent px-2 py-2 hover:border-border/60 hover:bg-muted/40"
+                          className="flex items-start gap-2 rounded-md px-2 py-2 hover:bg-secondary"
                         >
                           <button
+                            type="button"
                             onClick={() => loadIntoEditor(entry)}
-                            title="Load into editor to review and edit before generating"
+                            title="Put this request back in the box above to edit it"
                             className="min-w-0 flex-1 text-left"
                           >
                             <span className="line-clamp-2 text-xs leading-relaxed text-foreground">
@@ -362,27 +359,19 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
                               </span>
                               {entry.date && <span>· for {formatDate(entry.date)}</span>}
                               {entry.source === 'schedule' && (
-                                <span className="rounded bg-secondary px-1 py-px text-[10px]">past plan</span>
+                                <span className="rounded bg-secondary px-1 py-px text-[11px]">past plan</span>
                               )}
                             </span>
                           </button>
-                          <span className="flex flex-shrink-0 items-center gap-1 pt-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                            <button
-                              onClick={() => loadIntoEditor(entry)}
-                              title="Edit & reuse"
-                              className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-background px-2 py-1 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary"
-                            >
-                              <PencilLine className="h-3 w-3" />
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => handleDeleteEntry(entry.prompt)}
-                              title="Remove from this device"
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEntry(entry.prompt)}
+                            title="Remove from this device"
+                            aria-label="Remove this request from this device"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -390,15 +379,15 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
 
                   {filteredHistory.length > 4 && (
                     <button
+                      type="button"
                       onClick={() => setExpandedHistory((p) => !p)}
                       className="mt-2 w-full rounded-md py-1.5 text-center text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
                       {expandedHistory ? 'Show less' : `Show all ${filteredHistory.length}`}
                     </button>
                   )}
-                  <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/80">
-                    Selecting a prompt loads it into the editor above. Edit it freely, then press
-                    Generate. Nothing runs until you confirm.
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    Picking a request puts it back in the box above. Nothing runs until you press Make the plan.
                   </p>
                 </>
               )}

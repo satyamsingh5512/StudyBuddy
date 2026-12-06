@@ -1,27 +1,8 @@
 'use client';
 
 import { useState, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import {
-  CalendarDays,
-  Settings2,
-  Trash2,
-  ChevronLeft,
-  ChevronRight,
-  ListChecks,
-  Clock,
-  CalendarPlus,
-  Info,
-} from 'lucide-react';
-import {
-  GlassCard,
-  GlassCardContent,
-  GlassCardHeader,
-} from '@/components/dashboard/glass';
-import { staggerContainer, getRiseItem } from '@/lib/motion';
+import { CalendarPlus, ChevronLeft, ChevronRight, Clock, History, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { useAtom } from 'jotai';
-import { userAtom } from '@/store/atoms';
 import { SkeletonList } from '@/components/Skeleton';
 import {
   useAvailability,
@@ -34,32 +15,34 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import AvailabilitySetup from '@/components/AvailabilitySetup';
 import AIScheduleGenerator from '@/components/AIScheduleGenerator';
-import ScheduleTimeline from '@/components/ScheduleTimeline';
+import ScheduleTimeline, {
+  formatDuration,
+  formatTime,
+  timeToMinutes,
+  useNowMinutes,
+} from '@/components/ScheduleTimeline';
 import ScheduleAlarmManager from '@/components/ScheduleAlarmManager';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { cn } from '@/lib/utils';
 
-// ─────────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────────
+/*
+ * Design read: daily planning view for exam students, in the app's flat
+ * ink + electric-blue language (studybuddy-theme.css). Dial ENERGY 1 /
+ * RHYTHM 2 / MOTION 1.
+ *
+ * Order follows the questions a student opens this page with:
+ *   1. which day am I looking at (date strip),
+ *   2. how is the day going, and what is next (summary),
+ *   3. the plan itself (agenda),
+ *   4. make or remake a plan (generator, on demand).
+ * When a day has no plan, the generator *is* the empty state, so there is
+ * never an empty card that only points at another card.
+ */
 
-// Local calendar date key. Using toISOString() here would roll the date back a
-// day for timezones ahead of UTC during early-morning hours.
+// Local calendar date key. toISOString() would roll the date back a day in
+// timezones ahead of UTC during the early morning.
 function toDateStr(d: Date): string {
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${month}-${day}`;
-}
-
-function formatDateLabel(d: Date): string {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(d);
-  target.setHours(0, 0, 0, 0);
-  const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Tomorrow';
-  if (diff === -1) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function addDays(d: Date, n: number): Date {
@@ -68,43 +51,36 @@ function addDays(d: Date, n: number): Date {
   return r;
 }
 
-// ─────────────────────────────────────────────
-// Sub-components
-// ─────────────────────────────────────────────
-
-interface StatProps {
-  label: string;
-  value: string | number;
-}
-function Stat({ label, value }: StatProps) {
-  return (
-    <div className="min-w-0 flex-1 px-3 py-2 text-center sm:flex-none sm:px-5">
-      <p className="text-lg font-semibold tabular-nums leading-tight">{value}</p>
-      <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-    </div>
-  );
+function dayDiff(d: Date): number {
+  const a = new Date();
+  a.setHours(0, 0, 0, 0);
+  const b = new Date(d);
+  b.setHours(0, 0, 0, 0);
+  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
 }
 
-// ─────────────────────────────────────────────
-// Main view
-// ─────────────────────────────────────────────
+function relativeDay(d: Date): string {
+  const diff = dayDiff(d);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'long' });
+}
 
 export default function Schedule() {
-  const reduce = useReducedMotion();
   const { toast } = useToast();
-  const [user] = useAtom(userAtom);
+  const queryClient = useQueryClient();
+  const nowMins = useNowMinutes();
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [availabilityOpen, setAvailabilityOpen] = useState(false);
-  const [showGenerator, setShowGenerator] = useState(true);
+  const [showGenerator, setShowGenerator] = useState(false);
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
-  const queryClient = useQueryClient();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const dateStr = toDateStr(selectedDate);
+  const isToday = dayDiff(selectedDate) === 0;
 
-  // Queries
   const {
     data: availability,
     isLoading: availLoading,
@@ -120,22 +96,42 @@ export default function Schedule() {
   const deleteSchedule = useDeleteSchedule();
   const updateItem = useUpdateScheduleItem();
 
-  // Today's schedules sorted by creation time (newest first = current attempt on top)
-  const todaySchedules = useMemo(
+  // Newest first: the latest generated version is the one in use.
+  const daySchedules = useMemo(
     () => [...schedules].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     [schedules]
   );
+  const activeSchedule = daySchedules[0] ?? null;
 
-  const activeSchedule = todaySchedules[0] ?? null;
-
-  // Derived stats for active schedule
-  const stats = useMemo(() => {
-    if (!activeSchedule) return { total: 0, done: 0, pending: 0, points: 0, pct: 0 };
-    const total = activeSchedule.items.length;
-    const done = activeSchedule.items.filter((i) => i.completed).length;
-    const points = activeSchedule.items.reduce((acc, i) => acc + (i.pointsAwarded ?? 0), 0);
-    return { total, done, pending: total - done, points, pct: total ? Math.round((done / total) * 100) : 0 };
-  }, [activeSchedule]);
+  const summary = useMemo(() => {
+    if (!activeSchedule) return null;
+    const items = [...activeSchedule.items].sort(
+      (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime)
+    );
+    const done = items.filter((i) => i.completed).length;
+    const minutes = items.reduce(
+      (acc, i) => acc + Math.max(0, timeToMinutes(i.endTime) - timeToMinutes(i.startTime)),
+      0
+    );
+    const points = items.reduce((acc, i) => acc + (i.pointsAwarded ?? 0), 0);
+    const current = isToday
+      ? items.find(
+          (i) => !i.completed && timeToMinutes(i.startTime) <= nowMins && timeToMinutes(i.endTime) > nowMins
+        )
+      : undefined;
+    const next = isToday
+      ? items.find((i) => !i.completed && timeToMinutes(i.startTime) > nowMins)
+      : undefined;
+    return {
+      total: items.length,
+      done,
+      minutes,
+      points,
+      pct: items.length ? Math.round((done / items.length) * 100) : 0,
+      current,
+      next,
+    };
+  }, [activeSchedule, isToday, nowMins]);
 
   const handleToggleItem = useCallback(
     async (itemId: string, completed: boolean) => {
@@ -148,13 +144,10 @@ export default function Schedule() {
           completed,
         });
         if (completed && result.pointsAwarded > 0) {
-          toast({
-            title: `+${result.pointsAwarded} points`,
-            description: 'Task marked as complete.',
-          });
+          toast({ title: `Done. +${result.pointsAwarded} points` });
         }
       } catch {
-        toast({ title: 'Failed to update task', variant: 'destructive' });
+        toast({ title: 'Could not update the block', description: 'Check your connection and try again.', variant: 'destructive' });
       }
     },
     [activeSchedule, dateStr, updateItem, toast]
@@ -163,9 +156,10 @@ export default function Schedule() {
   const handleRescheduleItem = useCallback(
     async (itemId: string, newStart: string, newEnd: string) => {
       if (!activeSchedule) return;
-      const prev = queryClient.getQueryData<Schedule[]>(['schedules', dateStr]);
+      const key = ['schedules', dateStr];
+      const prev = queryClient.getQueryData<Schedule[]>(key);
       // Optimistic move so the block lands instantly while the server saves.
-      queryClient.setQueryData<Schedule[]>(['schedules', dateStr], (old = []) =>
+      queryClient.setQueryData<Schedule[]>(key, (old = []) =>
         old.map((s) =>
           s.id !== activeSchedule.id
             ? s
@@ -179,7 +173,6 @@ export default function Schedule() {
       );
       setReschedulingId(itemId);
       try {
-        const moved = activeSchedule.items.find((i) => i.id === itemId);
         await updateItem.mutateAsync({
           scheduleId: activeSchedule.id,
           itemId,
@@ -187,25 +180,19 @@ export default function Schedule() {
           startTime: newStart,
           endTime: newEnd,
         });
-        // Warn (but allow) when the new slot overlaps a sibling block.
-        const toMin = (t: string) => {
-          const [h, m] = t.split(':').map(Number);
-          return (h || 0) * 60 + (m || 0);
-        };
-        const sMin = toMin(newStart);
-        const eMin = toMin(newEnd);
+        const s = timeToMinutes(newStart);
+        const e = timeToMinutes(newEnd);
         const overlaps = activeSchedule.items.some(
-          (i) => i.id !== itemId && toMin(i.startTime) < eMin && toMin(i.endTime) > sMin
+          (i) => i.id !== itemId && timeToMinutes(i.startTime) < e && timeToMinutes(i.endTime) > s
         );
         toast({
-          title: moved ? `“${moved.taskTitle}” moved to ${newStart}–${newEnd}` : `Task moved to ${newStart}–${newEnd}`,
-          description: overlaps ? 'Heads up: it now overlaps another block.' : 'Schedule updated.',
+          title: `Moved to ${formatTime(newStart)}`,
+          description: overlaps ? 'It now overlaps another block.' : undefined,
         });
       } catch {
-        // Roll back to the server state on failure.
-        if (prev) queryClient.setQueryData(['schedules', dateStr], prev);
+        if (prev) queryClient.setQueryData(key, prev);
         queryClient.invalidateQueries({ queryKey: ['schedules'] });
-        toast({ title: 'Failed to move task', description: 'Please try again.', variant: 'destructive' });
+        toast({ title: 'Could not move the block', description: 'Nothing changed. Try again.', variant: 'destructive' });
       } finally {
         setReschedulingId(null);
       }
@@ -217,47 +204,31 @@ export default function Schedule() {
     async (id: string) => {
       try {
         await deleteSchedule.mutateAsync(id);
-        toast({ title: 'Schedule deleted.' });
+        setConfirmDeleteId(null);
+        toast({ title: 'Plan deleted' });
       } catch {
-        toast({ title: 'Failed to delete schedule', variant: 'destructive' });
+        toast({ title: 'Could not delete the plan', variant: 'destructive' });
       }
     },
     [deleteSchedule, toast]
   );
 
-  const hasAvailability = !availLoading && (
+  const selectDate = (d: Date) => {
+    setSelectedDate(d);
+    setConfirmDeleteId(null);
+    setShowGenerator(false);
+  };
+
+  const hasAvailability =
     (availability?.freeBlocks?.length ?? 0) > 0 ||
     (availability?.blockedSlots?.length ?? 0) > 0 ||
-    !!availability?.wakeTime
-  );
+    !!availability?.wakeTime;
 
-  // ── Loading skeleton ──
-  if (schedulesLoading || availLoading) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-4 py-4">
-        <SkeletonList count={3} />
-      </div>
-    );
-  }
-
-  if (availError || schedulesError) {
-    return (
-      <div className="mx-auto max-w-5xl py-4">
-        <QueryErrorState
-          title="Could not load your schedule"
-          description="Your schedule data could not be fetched. Nothing was changed; try again when the connection is ready."
-          onRetry={() => Promise.all([refetchAvailability(), refetchSchedules()])}
-        />
-      </div>
-    );
-  }
+  const generatorVisible = showGenerator || (!activeSchedule && !schedulesLoading && !schedulesError);
 
   return (
-    <div className="relative mx-auto max-w-5xl space-y-4 py-2">
-      {/* Alarm engine */}
+    <div className="mx-auto w-full max-w-3xl space-y-5 py-2">
       <ScheduleAlarmManager schedules={schedules} />
-
-      {/* Availability modal */}
       <AvailabilitySetup
         open={availabilityOpen}
         onOpenChange={setAvailabilityOpen}
@@ -265,254 +236,286 @@ export default function Schedule() {
         onSaved={() => setAvailabilityOpen(false)}
       />
 
-      {/* ── Page header ── */}
-      <motion.div
-        variants={staggerContainer(0.06)}
-        initial="hidden"
-        animate="show"
-        className="space-y-4"
-      >
-        <motion.div variants={getRiseItem(reduce)} className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-card">
-              <CalendarDays className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold leading-tight tracking-tight">Study schedule</h1>
-              <p className="text-xs text-muted-foreground">
-                {user?.name ? `Planned for ${user.name.split(' ')[0]} · ` : ''}Time-blocked plan with reminders
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-2">
+      {/* Header */}
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {selectedDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {!isToday && (
             <button
-              onClick={() => setAvailabilityOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              type="button"
+              onClick={() => selectDate(new Date())}
+              className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 sm:hidden"
             >
-              <Settings2 className="h-3.5 w-3.5" />
-              Availability
+              Today
             </button>
-            <button
-              onClick={() => setShowGenerator((p) => !p)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              {showGenerator ? 'Hide planner' : 'New plan'}
-            </button>
-          </div>
-        </motion.div>
-
-        {/* ── Availability nudge ── */}
-        {!hasAvailability && !availLoading && (
-          <motion.div variants={getRiseItem(reduce)}>
-            <button
-              onClick={() => setAvailabilityOpen(true)}
-              className="flex w-full items-start gap-3 rounded-lg border border-border/60 border-l-2 border-l-amber-500 bg-card px-4 py-3 text-left transition-colors hover:bg-muted/50"
-            >
-              <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>
-                <span className="block text-xs font-semibold">Set your availability</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  Add your free hours so generated plans fit your real day. Takes under a minute.
-                </span>
-              </span>
-            </button>
-          </motion.div>
-        )}
-
-        {/* ── Date navigator ── */}
-        <motion.div variants={getRiseItem(reduce)}>
-          <GlassCard className="border-border/60">
-            <GlassCardContent className="p-2">
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setSelectedDate((d) => addDays(d, -1))}
-                  aria-label="Previous day"
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-
-                <div className="grid flex-1 grid-cols-3 gap-1 sm:grid-cols-5">
-                  {[-2, -1, 0, 1, 2].map((offset) => {
-                    const d = addDays(new Date(), offset);
-                    const ds = toDateStr(d);
-                    const isSelected = ds === dateStr;
-                    return (
-                      <button
-                        key={ds}
-                        onClick={() => setSelectedDate(d)}
-                        className={`${Math.abs(offset) === 2 ? 'hidden sm:block' : 'block'} min-h-11 rounded-lg px-2 py-1.5 text-center transition-colors ${
-                          isSelected
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        }`}
-                      >
-                        <span className="block text-[10px] font-medium uppercase tracking-wide opacity-80">
-                          {d.toLocaleDateString('en-US', { weekday: 'short' })}
-                        </span>
-                        <span className="block text-sm font-semibold tabular-nums leading-tight">{d.getDate()}</span>
-                        {offset === 0 && (
-                          <span className={`block text-[10px] font-medium ${isSelected ? 'opacity-80' : 'text-primary'}`}>
-                            Today
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  onClick={() => setSelectedDate((d) => addDays(d, 1))}
-                  aria-label="Next day"
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </GlassCardContent>
-          </GlassCard>
-        </motion.div>
-
-        {/* ── AI Generator ── */}
-        <AnimatePresence>
-          {showGenerator && (
-            <motion.div
-              key="generator"
-              initial={reduce ? {} : { opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={reduce ? {} : { opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <AIScheduleGenerator
-                onGenerated={() => setShowGenerator(false)}
-                selectedDate={dateStr}
-              />
-            </motion.div>
           )}
-        </AnimatePresence>
+          <button
+            type="button"
+            onClick={() => setAvailabilityOpen(true)}
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Clock className="h-4 w-4" aria-hidden="true" />
+            Availability
+          </button>
+        </div>
+      </header>
 
-        {/* ── Active Schedule ── */}
-        {activeSchedule ? (
-          <motion.div variants={getRiseItem(reduce)} className="space-y-4">
-            <GlassCard className="border-border/60">
-              <GlassCardContent className="p-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
-                  <div>
-                    <p className="text-sm font-semibold">{formatDateLabel(selectedDate)}&rsquo;s plan</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {activeSchedule.items.length} tasks · Generated{' '}
-                      {new Date(activeSchedule.generatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteSchedule(activeSchedule.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                    title="Delete schedule"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
-                  </button>
-                </div>
+      <DateStrip selected={selectedDate} onSelect={selectDate} />
 
-                <div className="flex divide-x divide-border/50">
-                  <Stat label="Total" value={stats.total} />
-                  <Stat label="Done" value={stats.done} />
-                  <Stat label="Pending" value={stats.pending} />
-                  <Stat label="Points" value={`+${stats.points}`} />
-                </div>
+      {/* Nudge: plans are only as good as the free hours they are fitted into. */}
+      {!availLoading && !availError && !hasAvailability && (
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold">Tell StudyBuddy when you are free</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Without it, plans can land on college or coaching hours.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAvailabilityOpen(true)}
+            className="h-11 shrink-0 rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            Set availability
+          </button>
+        </div>
+      )}
 
-                {stats.total > 0 && (
-                  <div className="border-t border-border/50 px-4 py-3">
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>{stats.done} of {stats.total} complete</span>
-                      <span className="font-semibold tabular-nums">{stats.pct}%</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                      <motion.div
-                        className="h-full rounded-full bg-primary"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${stats.pct}%` }}
-                        transition={{ type: 'spring', stiffness: 80, damping: 20 }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </GlassCardContent>
-            </GlassCard>
-
-            {/* Timeline */}
-            <GlassCard className="border-border/60">
-              <GlassCardHeader className="border-b border-border/50 px-4 py-3">
-                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <Clock className="h-3.5 w-3.5" />
-                  Day planner: drag to move
-                </p>
-              </GlassCardHeader>
-              <GlassCardContent className="px-3 py-4">
-                <ScheduleTimeline
-                  items={activeSchedule.items}
-                  onToggleItem={handleToggleItem}
-                  onRescheduleItem={handleRescheduleItem}
-                  reschedulingId={reschedulingId}
-                />
-              </GlassCardContent>
-            </GlassCard>
-
-            {/* Older schedules for today */}
-            {todaySchedules.length > 1 && (
-              <details className="group rounded-lg border border-border/60 bg-card">
-                <summary className="flex cursor-pointer select-none items-center gap-2 px-4 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-                  <ListChecks className="h-3.5 w-3.5" />
-                  {todaySchedules.length - 1} earlier version{todaySchedules.length - 1 > 1 ? 's' : ''} for {formatDateLabel(selectedDate)}
-                </summary>
-                <div className="space-y-1 border-t border-border/50 p-2">
-                  {todaySchedules.slice(1).map((s) => (
-                    <div key={s.id} className="flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted/60">
-                      <div>
-                        <p className="text-xs font-medium">{s.items.length} tasks</p>
-                        <p className="text-[11px] text-muted-foreground">{new Date(s.generatedAt).toLocaleString()}</p>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteSchedule(s.id)}
-                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="Delete older schedule"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-          </motion.div>
-        ) : (
-          /* ── Empty state ── */
-          <motion.div variants={getRiseItem(reduce)}>
-            <GlassCard className="border-dashed">
-              <GlassCardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border/60 bg-muted/50">
-                  <CalendarDays className="h-5 w-5 text-muted-foreground" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">No plan for {formatDateLabel(selectedDate)}</p>
-                  <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                    Describe what you want to study and the AI will build a time-blocked plan for this day.
+      {schedulesLoading || availLoading ? (
+        <SkeletonList count={4} />
+      ) : schedulesError || availError ? (
+        <QueryErrorState
+          title="Could not load this day"
+          description="Nothing was changed. Try again when the connection is back."
+          onRetry={() => Promise.all([refetchAvailability(), refetchSchedules()])}
+        />
+      ) : (
+        <>
+          {activeSchedule && summary && (
+            <section aria-labelledby="plan-title" className="rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 id="plan-title" className="text-base font-semibold">
+                    {relativeDay(selectedDate)}&rsquo;s plan
+                  </h2>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {summary.done} of {summary.total} done · {formatDuration(summary.minutes)} planned
+                    {summary.points > 0 && ` · +${summary.points} points`}
                   </p>
                 </div>
-                <button
-                  onClick={() => setShowGenerator(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-                >
-                  <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Create plan
-                </button>
-              </GlassCardContent>
-            </GlassCard>
-          </motion.div>
-        )}
-      </motion.div>
+                <div className="flex flex-wrap gap-2">
+                  {!showGenerator && (
+                    <button
+                      type="button"
+                      onClick={() => setShowGenerator(true)}
+                      className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                      Replan
+                    </button>
+                  )}
+                  {confirmDeleteId === activeSchedule.id ? (
+                    <span className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteSchedule(activeSchedule.id)}
+                        disabled={deleteSchedule.isPending}
+                        className="h-10 rounded-lg bg-destructive px-3 text-sm font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {deleteSchedule.isPending ? 'Deleting…' : 'Delete plan'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="h-10 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      >
+                        Keep
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(activeSchedule.id)}
+                      aria-label="Delete this plan"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div
+                className="mt-3 h-1.5 overflow-hidden rounded-full bg-secondary"
+                role="progressbar"
+                aria-label="Blocks done"
+                aria-valuenow={summary.pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${summary.pct}%` }} />
+              </div>
+
+              {isToday && (summary.current || summary.next) && (
+                <p className="mt-3 text-sm">
+                  {summary.current ? (
+                    <>
+                      <span className="font-semibold text-primary">Now:</span> {summary.current.taskTitle}, until{' '}
+                      {formatTime(summary.current.endTime)}
+                    </>
+                  ) : summary.next ? (
+                    <>
+                      <span className="font-semibold">Next:</span> {summary.next.taskTitle} at{' '}
+                      {formatTime(summary.next.startTime)}
+                    </>
+                  ) : null}
+                </p>
+              )}
+              {isToday && summary.total > 0 && !summary.current && !summary.next && summary.done < summary.total && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Every block&rsquo;s time has passed. Tick off what you finished, or move the rest.
+                </p>
+              )}
+            </section>
+          )}
+
+          {generatorVisible && (
+            <section aria-label={activeSchedule ? 'Make a new version of this plan' : 'Plan this day'} className="space-y-3">
+              {!activeSchedule && (
+                <div>
+                  <h2 className="text-base font-semibold">No plan for {relativeDay(selectedDate).toLowerCase()} yet</h2>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Say what you want to study. StudyBuddy fits it into your free hours as timed blocks.
+                  </p>
+                </div>
+              )}
+              <AIScheduleGenerator
+                selectedDate={dateStr}
+                onGenerated={() => setShowGenerator(false)}
+                onCancel={activeSchedule ? () => setShowGenerator(false) : undefined}
+              />
+            </section>
+          )}
+
+          {activeSchedule && (
+            <ScheduleTimeline
+              items={activeSchedule.items}
+              onToggleItem={handleToggleItem}
+              onRescheduleItem={handleRescheduleItem}
+              reschedulingId={reschedulingId}
+              isToday={isToday}
+            />
+          )}
+
+          {daySchedules.length > 1 && (
+            <details className="rounded-xl border border-border bg-card">
+              <summary className="flex min-h-11 cursor-pointer select-none items-center gap-2 px-4 text-sm font-medium text-muted-foreground hover:text-foreground">
+                <History className="h-4 w-4" aria-hidden="true" />
+                {daySchedules.length - 1} earlier {daySchedules.length - 1 === 1 ? 'version' : 'versions'} of this day
+              </summary>
+              <ul className="divide-y divide-border border-t border-border">
+                {daySchedules.slice(1).map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{s.items.length} blocks</p>
+                      <p className="text-xs text-muted-foreground">
+                        Made {new Date(s.generatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteSchedule(s.id)}
+                      aria-label="Delete this earlier version"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
     </div>
+  );
+}
+
+/** Seven days around the selected one; five on narrow phones. */
+function DateStrip({ selected, onSelect }: { selected: Date; onSelect: (d: Date) => void }) {
+  const selectedKey = toDateStr(selected);
+  const offsets = [-3, -2, -1, 0, 1, 2, 3];
+  const isTodaySelected = dayDiff(selected) === 0;
+
+  return (
+    <nav aria-label="Choose a day" className="flex items-center gap-1 rounded-xl border border-border bg-card p-1.5">
+      <button
+        type="button"
+        onClick={() => onSelect(addDays(selected, -1))}
+        aria-label="Previous day"
+        className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:w-11"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      </button>
+
+      <ol className="grid min-w-0 flex-1 grid-cols-5 gap-1 sm:grid-cols-7">
+        {offsets.map((offset) => {
+          const d = addDays(selected, offset);
+          const key = toDateStr(d);
+          const isSelected = key === selectedKey;
+          const isToday = dayDiff(d) === 0;
+          return (
+            <li key={key} className={Math.abs(offset) === 3 ? 'hidden sm:block' : undefined}>
+              <button
+                type="button"
+                onClick={() => onSelect(d)}
+                aria-current={isSelected ? 'date' : undefined}
+                aria-label={d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+                className={cn(
+                  'flex min-h-14 w-full flex-col items-center justify-center rounded-lg transition-colors',
+                  isSelected ? 'bg-primary text-primary-foreground' : 'hover:bg-secondary'
+                )}
+              >
+                <span className={cn('text-[11px] font-medium', isSelected ? 'text-primary-foreground' : 'text-muted-foreground')}>
+                  {d.toLocaleDateString(undefined, { weekday: 'short' })}
+                </span>
+                <span className="text-base font-semibold tabular-nums leading-tight">{d.getDate()}</span>
+                <span
+                  className={cn(
+                    'mt-0.5 h-1 w-1 rounded-full',
+                    isToday ? (isSelected ? 'bg-primary-foreground' : 'bg-primary') : 'bg-transparent'
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <button
+        type="button"
+        onClick={() => onSelect(addDays(selected, 1))}
+        aria-label="Next day"
+        className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:w-11"
+      >
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </button>
+
+      {!isTodaySelected && (
+        <button
+          type="button"
+          onClick={() => onSelect(new Date())}
+          className="hidden h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 sm:block"
+        >
+          Today
+        </button>
+      )}
+    </nav>
   );
 }
