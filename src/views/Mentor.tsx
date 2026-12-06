@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
-import { Bot, BookOpen, LockKeyhole, Send, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
+import { Bot, BookOpen, LockKeyhole, MessageSquare, Send, ShieldCheck, UserRound } from 'lucide-react';
 import { userAtom } from '@/store/atoms';
 import {
   requestMentorResponse,
@@ -95,7 +95,7 @@ export default function Mentor() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-muted-ink">
-            <Sparkles className="h-3.5 w-3.5" /> Contextual guidance
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" /> Contextual guidance
           </div>
           <h1 className="text-[28px] font-semibold tracking-[-0.04em] text-ink sm:text-[34px]">Mentor</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-ink">
