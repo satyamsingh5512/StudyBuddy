@@ -21,7 +21,7 @@ import {
   Gauge,
   Clock as ClockIcon,
 } from 'lucide-react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAtom } from 'jotai';
 import { userAtom } from '@/store/atoms';
 import {
@@ -31,7 +31,6 @@ import {
   GlassCardTitle as CardTitle,
   GlassButton,
   GlassModal,
-  AmbientBackground,
 } from '@/components/dashboard/glass';
 import {
   Card as SolidCard,
@@ -39,8 +38,9 @@ import {
   CardHeader as SolidCardHeader,
   CardTitle as SolidCardTitle,
 } from '@/components/ui/card';
-import { staggerContainer, getRiseItem, springSnappy } from '@/lib/motion';
+import { staggerContainer, getRiseItem } from '@/lib/motion';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
+import { QueryErrorState } from '@/components/QueryErrorState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -109,13 +109,9 @@ const AnalyticsDashboard = dynamic(() => import('@/components/AnalyticsDashboard
   ),
 });
 
-/** Stat tiles inside the stats row are intentionally NOT individually glass.
- * Performance budget: capping simultaneous backdrop-filter layers at ~6-8 per
- * viewport means 6 independently-blurred stat cards would already eat most
- * of the budget before the todo panel, heatmap, or analytics cards render.
- * Instead the whole row shares ONE glass shell (`sbd-glass--card` on the
- * row wrapper below) and each tile is a plain motion.div — same stagger/
- * hover-lift feel, one blur layer instead of six. */
+/** Stat tiles inside the stats row are plain motion.divs sharing one card
+ * shell (`sbd-glass--card` on the row wrapper below). They are read-only, so
+ * they carry no hover lift: a lift would promise a click that does nothing. */
 const MotionCard = motion.div;
 
 interface Todo {
@@ -1003,22 +999,20 @@ export default function Dashboard() {
   }, [todos]);
 
   // Get full name for greeting
-  const displayName = useMemo(() => user?.name || 'there', [user?.name]);
+  const displayName = useMemo(() => user?.name?.split(' ')[0] || '', [user?.name]);
   const daysUntilExam = useMemo(() => getDaysUntil(user?.examDate || ''), [user?.examDate]);
 
   const navigate = useNavigate();
 
-  // Motion: orchestrated entrance for the dashboard. Respects reduced-motion.
-  const reduce = useReducedMotion();
-  const item = getRiseItem(reduce);
-  const hoverLift = reduce ? undefined : { y: -6, transition: springSnappy };
+  // Motion dial 1: content fades in once (opacity only, no rise or stagger
+  // spring) so late data does not pop; everything else is hover/press state.
+  const item = getRiseItem(true);
 
   return (
     <>
-      <AmbientBackground />
       <motion.div
         className="flex flex-col gap-6"
-        variants={staggerContainer(0.08, 0.05)}
+        variants={staggerContainer(0, 0)}
         initial="hidden"
         animate="show"
       >
@@ -1028,7 +1022,7 @@ export default function Dashboard() {
           className="flex flex-wrap items-start justify-between gap-3 sm:gap-4"
         >
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">Hi, {displayName}! 👋</h1>
+            <h1 className="text-2xl font-semibold">{displayName ? `Hi, ${displayName}` : 'Today'}</h1>
             <p className="text-sm text-muted-foreground">
               {user?.examDate
                 ? `${daysUntilExam} days until ${user?.examGoal}`
@@ -1043,25 +1037,29 @@ export default function Dashboard() {
               size="sm"
               className="flex items-center gap-2"
               title="Open clock"
+              aria-label="Open clock"
             >
-              <ClockIcon className="h-4 w-4" />
+              <ClockIcon className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Clock</span>
             </GlassButton>
             <GlassButton
               onClick={() => setShowAnalytics(!showAnalytics)}
               size="sm"
               className="flex items-center gap-2"
+              aria-pressed={showAnalytics}
+              aria-label={showAnalytics ? 'Show tasks' : 'Show analytics'}
             >
-              <TrendingUp className="h-4 w-4" />
+              <TrendingUp className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Analytics</span>
             </GlassButton>
             <GlassButton
               onClick={() => navigate('/friends')}
               size="sm"
               className="flex items-center gap-2"
+              aria-label="Find friends"
             >
-              <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">Find Friends</span>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Find friends</span>
             </GlassButton>
           </div>
         </motion.div>
@@ -1070,7 +1068,7 @@ export default function Dashboard() {
         <OledClock isOpen={showClock} onClose={() => setShowClock(false)} />
 
         {/* Stats Cards - Responsive Grid on Large Screens, Horizontal Scroll on Mobile.
-          Single shared glass shell (perf budget) — see MotionCard comment above. */}
+          One shared card shell, see the MotionCard comment above. */}
         <DashboardCompactWidgets
           preferences={dashboardPreferences}
           user={user}
@@ -1085,15 +1083,13 @@ export default function Dashboard() {
           {/* Today's Tasks Card */}
           <MotionCard
             variants={item}
-            whileHover={hoverLift}
             className="group relative min-w-0 overflow-hidden rounded-xl bg-background/40 sm:min-w-[180px] xl:flex-shrink-0"
           >
             <CardContent className="relative flex h-full flex-col justify-between p-4 sm:p-6">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700"></div>
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg group-hover:bg-primary/10 group-hover:border-primary/20 transition-colors duration-300">
-                    <Target className="h-4 w-4 sm:h-5 sm:w-5 text-primary group-hover:animate-pulse" />
+                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg">
+                    <Target className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                     Today
@@ -1103,7 +1099,7 @@ export default function Dashboard() {
                   <div className="flex items-baseline gap-2">
                     <AnimatedNumber
                       value={todaysTasks}
-                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground group-hover:text-primary transition-colors"
+                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground"
                     />
                   </div>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium mt-1">
@@ -1117,15 +1113,13 @@ export default function Dashboard() {
           {/* Overdue Tasks Card */}
           {overdueCount > 0 && (
             <MotionCard
-              variants={item}
-              whileHover={hoverLift}
+            variants={item}
               className="group relative min-w-0 overflow-hidden rounded-xl bg-background/40 sm:min-w-[180px] xl:flex-shrink-0 line-through-animation"
             >
               <CardContent className="relative flex h-full flex-col justify-between p-4 sm:p-6">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-destructive/5 rounded-full blur-2xl -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700"></div>
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="p-2 border border-destructive/20 bg-destructive/5 rounded-lg group-hover:bg-destructive/10 transition-colors duration-300">
+                    <div className="p-2 border border-destructive/20 bg-destructive/5 rounded-lg">
                       <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-destructive" />
                     </div>
                     <div className="text-[10px] font-bold text-destructive uppercase tracking-widest">
@@ -1140,7 +1134,7 @@ export default function Dashboard() {
                       />
                     </div>
                     <p className="text-xs sm:text-sm text-muted-foreground font-medium mt-1">
-                      Need attention
+                      Past their date
                     </p>
                   </div>
                 </div>
@@ -1151,14 +1145,12 @@ export default function Dashboard() {
           {/* Completed Tasks Card */}
           <MotionCard
             variants={item}
-            whileHover={hoverLift}
             className="group relative min-w-0 overflow-hidden rounded-xl bg-background/40 sm:min-w-[180px] xl:flex-shrink-0"
           >
             <CardContent className="relative flex h-full flex-col justify-between p-4 sm:p-6">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-success/5 rounded-full blur-2xl -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700"></div>
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg group-hover:bg-success/10 group-hover:border-success/20 transition-colors duration-300">
+                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg">
                     <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-success" />
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
@@ -1169,7 +1161,7 @@ export default function Dashboard() {
                   <div className="flex items-baseline gap-2">
                     <AnimatedNumber
                       value={completedCount}
-                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground group-hover:text-success transition-colors"
+                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground"
                     />
                     <span className="text-sm font-bold font-mono text-muted-foreground">
                       /{todos.length}
@@ -1186,14 +1178,12 @@ export default function Dashboard() {
           {/* Overall Efficiency Card */}
           <MotionCard
             variants={item}
-            whileHover={hoverLift}
             className="group relative min-w-0 overflow-hidden rounded-xl bg-background/40 sm:min-w-[220px] xl:flex-shrink-0"
           >
             <CardContent className="relative flex h-full flex-col justify-between p-4 sm:p-6">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700"></div>
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg group-hover:bg-primary/10 group-hover:border-primary/20 transition-colors duration-300">
+                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg">
                     <Gauge className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
@@ -1202,7 +1192,7 @@ export default function Dashboard() {
                 </div>
                 <div className="mt-auto">
                   <div className="flex items-baseline gap-2">
-                    {efficiencyLoading ? (
+                    {efficiencyLoading || efficiencyError ? (
                       <span className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground">
                         --
                       </span>
@@ -1210,19 +1200,23 @@ export default function Dashboard() {
                       <AnimatedNumber
                         value={Math.round(dailyEfficiency?.overallEfficiencyPct || 0)}
                         suffix="%"
-                        className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground group-hover:text-primary transition-colors"
+                        className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground"
                       />
                     )}
                   </div>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium mt-1">
-                    {efficiencyLoading
-                      ? 'Calculating daily score...'
+                    {efficiencyError
+                      ? 'Score unavailable right now'
+                      : efficiencyLoading
+                      ? 'Working out today’s score…'
                       : `${dailyEfficiency?.completedTasks || 0}/${dailyEfficiency?.scheduledTasks || 0} tasks • ${dailyEfficiency?.timerUsedMinutes || 0}/${Math.round(dailyEfficiency?.timerTimeTakenMinutes || 0)} min`}
                   </p>
-                  {!efficiencyLoading && (
+                  {!efficiencyLoading && !efficiencyError && (dailyEfficiency?.abandonedTimerStarts || 0) > 0 && (
                     <p className="text-[11px] text-muted-foreground mt-1">
-                      {dailyEfficiency?.abandonedTimerStarts || 0} abandoned starts • -
-                      {(dailyEfficiency?.strictPenaltyPoints || 0).toFixed(1)} penalty
+                      {dailyEfficiency?.abandonedTimerStarts} abandoned{' '}
+                      {dailyEfficiency?.abandonedTimerStarts === 1 ? 'start' : 'starts'}
+                      {(dailyEfficiency?.strictPenaltyPoints || 0) > 0 &&
+                        `, ${(dailyEfficiency?.strictPenaltyPoints || 0).toFixed(1)} points off`}
                     </p>
                   )}
                 </div>
@@ -1233,14 +1227,12 @@ export default function Dashboard() {
           {/* Total Points Card */}
           <MotionCard
             variants={item}
-            whileHover={hoverLift}
             className="group relative min-w-0 overflow-hidden rounded-xl bg-background/40 sm:min-w-[180px] xl:flex-shrink-0"
           >
             <CardContent className="relative flex h-full flex-col justify-between p-4 sm:p-6">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-accent/5 rounded-full blur-2xl -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700"></div>
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg group-hover:bg-accent/10 group-hover:border-accent/20 transition-colors duration-300">
+                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg">
                     <Trophy className="h-4 w-4 sm:h-5 sm:w-5 text-accent" />
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
@@ -1251,7 +1243,7 @@ export default function Dashboard() {
                   <div className="flex items-baseline gap-2">
                     <AnimatedNumber
                       value={user?.totalPoints || 0}
-                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground group-hover:text-accent transition-colors"
+                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground"
                     />
                     <span className="text-sm font-bold font-mono text-muted-foreground">XP</span>
                   </div>
@@ -1266,14 +1258,12 @@ export default function Dashboard() {
           {/* Streak Card */}
           <MotionCard
             variants={item}
-            whileHover={hoverLift}
             className="group relative min-w-0 overflow-hidden rounded-xl bg-background/40 sm:min-w-[180px] xl:flex-shrink-0"
           >
             <CardContent className="relative flex h-full flex-col justify-between p-4 sm:p-6">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-accent/5 rounded-full blur-2xl -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700"></div>
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg group-hover:bg-accent/10 group-hover:border-accent/20 transition-colors duration-300">
+                  <div className="p-2 border border-border/50 bg-background/50 rounded-lg">
                     <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-accent" />
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
@@ -1284,7 +1274,7 @@ export default function Dashboard() {
                   <div className="flex items-baseline gap-2">
                     <AnimatedNumber
                       value={user?.streak || 0}
-                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground group-hover:text-accent transition-colors"
+                      className="text-3xl sm:text-4xl font-black font-mono tracking-tighter text-foreground"
                     />
                     <span className="text-sm font-bold font-mono text-muted-foreground">Days</span>
                   </div>
@@ -1302,9 +1292,9 @@ export default function Dashboard() {
 
         {/* Admin Panel - embedded directly for admin users, no separate page needed */}
         {(user?.role === 'admin' || user?.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) && (
-          <SolidCard className="border-orange-200 dark:border-orange-800 bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/20 dark:to-amber-950/20">
+          <SolidCard>
             <SolidCardHeader>
-              <SolidCardTitle className="flex items-center gap-2 text-orange-900 dark:text-orange-100">
+              <SolidCardTitle className="flex items-center gap-2">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
@@ -1331,11 +1321,11 @@ export default function Dashboard() {
             variants={item}
             className="grid grid-cols-1 lg:grid-cols-2 gap-6"
           >
-            <Card className="border-transparent shadow-xl">
+            <Card>
               <CardHeader className="pb-3 border-b border-border/50">
                 <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
                   <span className="flex items-center gap-2 text-foreground">
-                    <Target className="h-4 w-4 text-primary" /> Active Objectives
+                    <Target className="h-4 w-4 text-primary" aria-hidden="true" /> Today’s tasks
                   </span>
                   {overdueCount > 0 && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive uppercase tracking-widest ml-2">
@@ -1351,7 +1341,7 @@ export default function Dashboard() {
                       className="ml-auto h-7 px-2 text-[10px] font-bold uppercase tracking-wider text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
                     >
                       <Trash2 className="h-3 w-3 mr-1" />
-                      Clear Day
+                      Clear today
                     </Button>
                   )}
                 </CardTitle>
@@ -1359,10 +1349,11 @@ export default function Dashboard() {
               <CardContent className="space-y-4 pt-4">
                 <div className="flex gap-2 relative">
                   <Input
-                    placeholder="Press Enter to add new task..."
+                    placeholder="Add a task, then press Enter"
+                    aria-label="New task"
                     value={newTodo}
                     onChange={(e) => setNewTodo(e.target.value)}
-                    onKeyPress={(e) => {
+                    onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
                         addTodo();
@@ -1375,6 +1366,7 @@ export default function Dashboard() {
                     size="icon"
                     variant="ghost"
                     title="Add task"
+                    aria-label="Add task"
                     className="absolute right-0 hover:bg-transparent hover:text-primary"
                   >
                     <Plus className="h-4 w-4" />
@@ -1401,6 +1393,12 @@ export default function Dashboard() {
                 <div className="space-y-2">
                   {isLoading ? (
                     <SkeletonList count={3} />
+                  ) : todosQuery.isError && todos.length === 0 ? (
+                    <QueryErrorState
+                      title="Could not load today’s tasks"
+                      onRetry={() => todosQuery.refetch()}
+                      retrying={todosQuery.isRefetching}
+                    />
                   ) : (
                     <>
                       {/* Overdue tasks (not draggable) */}
@@ -1418,7 +1416,7 @@ export default function Dashboard() {
                             <div className="flex items-center justify-between mb-3 bg-destructive/10 border border-destructive/20 rounded-md p-2">
                               <p className="text-xs font-bold uppercase tracking-widest text-destructive flex items-center gap-1.5">
                                 <AlertCircle className="h-4 w-4" />
-                                Overdue Action Required
+                                Overdue
                               </p>
                               <Button
                                 variant="ghost"
@@ -1427,7 +1425,7 @@ export default function Dashboard() {
                                 className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors"
                               >
                                 <RotateCcw className="h-3 w-3 mr-1" />
-                                Redo Today All
+                                Move all to today
                               </Button>
                             </div>
                             <AnimatePresence mode="popLayout">
@@ -1545,10 +1543,10 @@ export default function Dashboard() {
                               <Target className="h-6 w-6 text-muted-foreground" />
                             </div>
                             <h3 className="text-sm font-semibold text-foreground mb-1">
-                              No active objectives
+                              No tasks for today
                             </h3>
                             <p className="text-xs text-muted-foreground">
-                              Add a task above to start earning points
+                              Type one above, or generate a plan from Schedule.
                             </p>
                           </motion.div>
                         )}
@@ -1559,7 +1557,7 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            {/* Heatmap Wow Factor */}
+            {/* Heatmap */}
             <div className="lg:sticky lg:top-24 h-fit">
               <StudyHeatmap />
             </div>
@@ -1572,12 +1570,12 @@ export default function Dashboard() {
           onOpenChange={(open) =>
             setRescheduleModal({ open, todoId: open ? rescheduleModal.todoId : null })
           }
-          ariaLabel="Reschedule Objective"
+          ariaLabel="Reschedule task"
         >
           <CardHeader className="border-b border-white/10 pb-4">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-              <Calendar className="h-4 w-4 text-primary" />
-              Reschedule Objective
+              <Calendar className="h-4 w-4 text-primary" aria-hidden="true" />
+              Reschedule task
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6 pt-6">
@@ -1604,7 +1602,7 @@ export default function Dashboard() {
                 onClick={handleReschedule}
                 className="text-xs font-semibold"
               >
-                Confirm Reschedule
+                Move task
               </GlassButton>
             </div>
           </CardContent>
