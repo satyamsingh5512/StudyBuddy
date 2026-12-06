@@ -319,65 +319,18 @@
     }
   }
 
+  /* The legacy `.glass*` class names are kept because dozens of views use them,
+     but they now draw flat surfaces: an opaque fill and a hairline border.
+     studybuddy-theme.css declares "no frosted panels", and with --glass-opacity
+     at 1 a backdrop blur behind an opaque fill was invisible GPU work anyway. */
   .glass-card,
   .glass,
-  .glass-panel {
-    border: 1px solid rgba(var(--glass-border) / var(--glass-border-opacity));
-    background:
-      linear-gradient(
-        145deg,
-        rgba(255, 255, 255, 0.24),
-        transparent 34%,
-        rgba(255, 255, 255, 0.03) 74%
-      ),
-      rgba(var(--glass-bg) / var(--glass-opacity));
-    box-shadow:
-      var(--glass-shadow),
-      inset 0 1px 0 var(--glass-inset);
-    -webkit-backdrop-filter: blur(28px) saturate(150%);
-    backdrop-filter: blur(28px) saturate(150%);
-  }
-
-  .dark .glass-card,
-  .dark .glass,
-  .dark .glass-panel {
-    background:
-      linear-gradient(
-        145deg,
-        rgba(255, 255, 255, 0.09),
-        transparent 35%,
-        rgba(255, 255, 255, 0.02) 74%
-      ),
-      rgba(var(--glass-bg) / var(--glass-opacity));
-  }
-
-  .glass-strong {
-    border: 1px solid rgba(var(--glass-border) / var(--glass-border-opacity));
-    background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.3), transparent 36%),
-      rgba(var(--glass-bg) / 0.76);
-    box-shadow:
-      var(--glass-shadow-hover),
-      inset 0 1px 0 var(--glass-inset);
-    -webkit-backdrop-filter: blur(40px) saturate(165%);
-    backdrop-filter: blur(40px) saturate(165%);
-  }
-
-  .glass-control {
-    border: 1px solid rgba(var(--glass-border) / var(--glass-border-opacity));
-    background: rgba(var(--glass-bg) / 0.4);
-    box-shadow:
-      inset 0 1px 0 var(--glass-inset),
-      0 2px 8px rgba(45, 63, 91, 0.06);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    backdrop-filter: blur(18px) saturate(140%);
-  }
-
+  .glass-panel,
+  .glass-strong,
+  .glass-control,
   .glass-subtle {
-    background-color: rgba(var(--glass-bg) / 0.4);
     border: 1px solid rgba(var(--glass-border) / var(--glass-border-opacity));
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    backdrop-filter: blur(12px) saturate(150%);
+    background-color: rgba(var(--glass-bg) / var(--glass-opacity));
   }
 
   /* iOS-style inner highlight on hover */
@@ -420,23 +373,6 @@
 }
 
 /* Animations */
-@keyframes pulseGlow {
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 rgba(108, 71, 255, 0.4);
-  }
-
-  50% {
-    opacity: 0.8;
-    box-shadow: 0 0 0 10px rgba(108, 71, 255, 0);
-  }
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
-}
-
 @keyframes shimmer {
   0% {
     background-position: -200% 0;
@@ -532,16 +468,9 @@
   }
 }
 @layer base {
-  html:not(.dark) body {
-    background-color: #edf3f9;
-    background-image:
-      linear-gradient(125deg, rgba(255, 255, 255, 0.82) 0 24%, transparent 44%),
-      linear-gradient(295deg, rgba(196, 224, 255, 0.5) 0 18%, transparent 42%),
-      linear-gradient(25deg, rgba(210, 245, 235, 0.38) 0 15%, transparent 34%);
-  }
-
+  /* Flat page colour from studybuddy-theme.css in both modes; no tinted mesh. */
+  html:not(.dark) body,
   html.dark body {
-    background-color: #000000;
     background-image: none;
   }
 }
@@ -551,16 +480,10 @@
   .neo-button-primary,
   .neo-card {
     border: 1px solid rgba(var(--glass-border) / var(--glass-border-opacity));
-    background: rgba(var(--glass-bg) / 0.5);
+    background-color: rgba(var(--glass-bg) / var(--glass-opacity));
     color: hsl(var(--foreground));
-    box-shadow:
-      var(--glass-shadow),
-      inset 0 1px 0 var(--glass-inset);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    backdrop-filter: blur(20px) saturate(150%);
     transition:
       transform 180ms ease,
-      box-shadow 180ms ease,
       background-color 180ms ease;
   }
 
@@ -572,16 +495,21 @@
 
   .neo-button-primary {
     color: hsl(var(--primary-foreground));
-    background: linear-gradient(135deg, hsl(var(--primary) / 0.95), hsl(222 85% 58% / 0.92));
-    border-color: rgba(255, 255, 255, 0.38);
+    background-color: hsl(var(--primary));
+    border-color: transparent;
   }
 
-  .neo-button:hover,
+  .neo-button:hover {
+    background-color: hsl(var(--secondary));
+  }
+
   .neo-button-primary:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      var(--glass-shadow-hover),
-      inset 0 1px 0 var(--glass-inset) !important;
+    background-color: hsl(var(--primary) / 0.9);
+  }
+
+  .neo-button:active,
+  .neo-button-primary:active {
+    transform: translateY(1px);
   }
 
   .neo-card {
@@ -605,56 +533,11 @@
   animation: float 6s ease-in-out infinite;
 }
 
-/* Mobile rendering budget: avoid repaint-heavy glass compositing and fixed blur layers
-   while retaining the same surfaces, hierarchy, and controls. RESPONSIVE FIX: Reduce blur on small screens. */
+/* Mobile rendering budget. Surfaces are already flat (no backdrop blur), so
+   the only mobile-specific work left is scroll behaviour. */
 @media (max-width: 767px) {
   body {
     background-attachment: scroll;
-  }
-
-  .glass-card,
-  .glass,
-  .glass-panel {
-    -webkit-backdrop-filter: blur(8px) saturate(140%) !important;
-    backdrop-filter: blur(8px) saturate(140%) !important;
-    background-color: rgba(var(--glass-bg) / 0.88);
-  }
-
-  .glass-strong {
-    -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
-    backdrop-filter: blur(10px) saturate(150%) !important;
-    background-color: rgba(var(--glass-bg) / 0.94);
-  }
-
-  .glass-control,
-  .neo-button,
-  .neo-card {
-    -webkit-backdrop-filter: blur(6px) saturate(130%) !important;
-    backdrop-filter: blur(6px) saturate(130%) !important;
-    background-color: rgba(var(--glass-bg) / 0.78);
-  }
-
-  .glass-subtle,
-  .neo-button-primary {
-    -webkit-backdrop-filter: blur(6px) saturate(130%) !important;
-    backdrop-filter: blur(6px) saturate(130%) !important;
-  }
-
-  .sbd-ambient-bg {
-    display: none;
-  }
-
-  .sbd-glass {
-    box-shadow:
-      0 4px 16px rgba(31, 38, 135, 0.1),
-      inset 0 1px 0 0 var(--sbd-glass-border-inset);
-  }
-
-  .sbd-glass--ambient,
-  .sbd-glass--card,
-  .sbd-glass--elevated {
-    -webkit-backdrop-filter: blur(8px) saturate(140%) !important;
-    backdrop-filter: blur(8px) saturate(140%) !important;
   }
 }
 
