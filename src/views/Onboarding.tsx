@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { User, Sparkles, Loader2, HelpCircle } from 'lucide-react';
+import { User, Loader2, HelpCircle } from 'lucide-react';
 import { useAtom } from 'jotai';
 import { userAtom } from '@/store/atoms';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -100,7 +100,7 @@ const EXAMS = [
   { id: 'BOARDS_12', name: 'Class 12 Boards', category: 'School', hasAttempts: false },
 
   // Other
-  { id: 'CUSTOM', name: '🎯 Custom Goal', category: 'Other', hasAttempts: false },
+  { id: 'CUSTOM', name: 'Other exam', category: 'Other', hasAttempts: false },
 ];
 
 const CLASSES = ['11th', '12th', 'Dropper', 'Graduate', 'Working Professional'];
@@ -216,7 +216,7 @@ export default function Onboarding() {
                 />
               ))}
             </div>
-            <CardTitle>Welcome to StudyBuddy!</CardTitle>
+            <CardTitle>Set up your exam</CardTitle>
             <CardDescription>Let&apos;s set up your profile</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 px-4 pb-5 sm:px-6 sm:pb-6">
@@ -421,11 +421,11 @@ export default function Onboarding() {
                     >
                       <div className="flex flex-col items-center gap-2">
                         <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
-                          <Sparkles className="h-8 w-8 text-muted-foreground" />
+                          <User className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
                         </div>
                         <div className="text-center">
-                          <p className="font-medium">Animated Avatar</p>
-                          <p className="text-xs text-muted-foreground">Choose a fun style</p>
+                          <p className="font-medium">Illustrated avatar</p>
+                          <p className="text-xs text-muted-foreground">Pick a drawn style</p>
                         </div>
                       </div>
                     </button>
