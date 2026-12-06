@@ -228,7 +228,11 @@ const tailwindConfig = {
       },
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [
+    require('tailwindcss-animate'),
+    // `app-dark:` = dark mode on signed-in app pages only (src/styles/app-dark.css).
+    ({ addVariant }) => addVariant('app-dark', "html.dark[data-surface='app'] &"),
+  ],
 };
 
 export default tailwindConfig;

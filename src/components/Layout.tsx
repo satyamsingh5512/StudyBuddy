@@ -139,6 +139,17 @@ export default function Layout({ children }: LayoutProps) {
 
   const RestoreIcon = sidebar.side === 'left' ? PanelLeftOpen : PanelRightOpen;
 
+  // Opt the signed-in app into its dark palette (src/styles/app-dark.css).
+  // Set on <html> so portalled dialogs and menus get it too; removed on unmount
+  // so client navigation back to a public page restores the public palette.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.surface = 'app';
+    return () => {
+      delete root.dataset.surface;
+    };
+  }, []);
+
   return (
     <UnifiedPageWrapper>
       <ShowUpReminderManager />

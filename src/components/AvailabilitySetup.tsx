@@ -536,10 +536,10 @@ export default function AvailabilitySetup({ open, onOpenChange, initialData, onS
         <button
           onClick={handleSave}
           disabled={upsert.isPending}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
         >
           {upsert.isPending ? (
-            <span className="animate-spin h-4 w-4 border-2 border-white/40 border-t-white rounded-full" />
+            <span className="animate-spin h-4 w-4 border-2 border-primary-foreground/40 border-t-primary-foreground rounded-full" />
           ) : (
             <Check className="h-4 w-4" />
           )}

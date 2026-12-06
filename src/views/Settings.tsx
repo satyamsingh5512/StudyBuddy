@@ -616,7 +616,7 @@ export default function Settings() {
                   <button
                     type="button"
                     onClick={() => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                    className="absolute -top-1 -right-1 bg-destructive text-white rounded-full p-0.5 shadow"
+                    className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 shadow"
                     title="Remove selection"
                   >
                     <X className="h-3 w-3" />

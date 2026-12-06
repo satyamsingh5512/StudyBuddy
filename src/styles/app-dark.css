@@ -1,0 +1,108 @@
+/**
+ * app-dark.css — dark palette for the signed-in app (dashboard, tasks,
+ * settings, ...). Landing, auth and legal pages keep the pitch-black palette
+ * from studybuddy-theme.css.
+ *
+ * Scope: `html.dark[data-surface='app']`. The attribute is set before first
+ * paint by APPEARANCE_PREPAINT_SCRIPT for app routes and kept in sync by
+ * <Layout>, so Radix portals (dialogs, menus, toasts) rendered into <body>
+ * pick it up too. Specificity (0,2,1) beats `:root[data-accent=...]` (0,2,0).
+ *
+ * Why it differs from the pitch-black palette:
+ *  - Page and card were both #000, so cards had no edge except a 1.35:1
+ *    hairline. Surfaces now step up in lightness with elevation
+ *    (page 7% → card 10% → popover 13% → muted 15%).
+ *  - Body text is off-white (#e6e7ea), not near-white on pure black, which
+ *    reduces halation on OLED screens. Still 14.4:1 on a card.
+ *  - Accents in the light palette sit at 30–45% lightness and measured
+ *    3.2–3.6:1 on black (WCAG AA needs 4.5:1). Each accent gets a lighter
+ *    tone here (≥5.5:1 as text on every surface), and text on an accent fill
+ *    switches to dark ink (≥6.9:1), because no single colour can pass both
+ *    as text on dark and under white text.
+ *  - Input borders reach 3:1 against their surface (WCAG 1.4.11).
+ *
+ * Measured contrast (text / surface):
+ *   foreground  #e6e7ea  page 15.3 · card 14.4 · popover 13.4 · muted 12.4
+ *   muted-fg    #a1a5ae  page 7.7  · card 7.2  · popover 6.7  · muted 6.2
+ */
+
+html.dark[data-surface='app'] {
+  /* ---- native palette tokens ---- */
+  --page: #0f1115;
+  --surface: #16181d;
+  --surface-muted: #22252c;
+  --ink: #e6e7ea;
+  --ink-rgb: 230 231 234;
+  --muted-ink: #a1a5ae;
+  --on-accent: #0a0f1f;
+  --on-accent-muted: rgba(10, 15, 31, 0.7);
+
+  --hairline: rgba(230, 231, 234, 0.12);
+  --hairline-strong: rgba(230, 231, 234, 0.2);
+
+  /* ---- shadcn HSL tokens ---- */
+  --background: 220 17% 7%; /* #0f1115 */
+  --foreground: 225 9% 91%; /* #e6e7ea */
+  --card: 223 14% 10%; /* #16181d */
+  --card-foreground: 225 9% 91%;
+  --popover: 220 14% 13%; /* #1c1f25 */
+  --popover-foreground: 225 9% 91%;
+
+  --secondary: 222 13% 15%; /* #22252c */
+  --secondary-foreground: 225 9% 91%;
+  --muted: 222 13% 15%;
+  --muted-foreground: 222 7% 66%; /* #a1a5ae */
+
+  --primary-foreground: 226 51% 8%; /* #0a0f1f */
+  --accent-foreground: 226 51% 8%;
+  --info-foreground: 226 51% 8%;
+
+  --success: 158 64% 52%; /* #34d399 */
+  --success-foreground: 226 51% 8%;
+  --destructive: 0 91% 71%; /* #f87171 */
+  --destructive-foreground: 226 51% 8%;
+
+  --border: 225 14% 23%; /* #333743 */
+  --input: 226 9% 46%; /* #6b7080, 3:1 on card */
+
+  /* Legacy .glass* / .neo-* classes draw with these. */
+  --glass-bg: 22 24 29;
+  --glass-opacity: 1;
+  --glass-border: 230 231 234;
+  --glass-border-opacity: 0.12;
+
+  /* Dashboard primitives: elevated tier is the lighter popover surface. */
+  --sbd-glass-bg-elevated: #1c1f25;
+  --sbd-glass-shadow-elevated: 0 0 0 1px rgba(230, 231, 234, 0.08), 0 16px 40px rgba(0, 0, 0, 0.5);
+
+  --color-secondary: #22252c;
+  --color-destructive: #f87171;
+
+  color-scheme: dark;
+}
+
+/* Lighter tone per accent. Values are Tailwind 300/400 steps chosen so each
+   passes 4.5:1 as text on #22252c and with #0a0f1f text on top. */
+html.dark[data-surface='app'][data-accent='blue'] { --primary: 228 100% 74%; --ring: 228 100% 74%; --accent-raw: #7b96ff; --accent-rgb: 123 150 255; }
+html.dark[data-surface='app'][data-accent='violet'] { --primary: 255 92% 76%; --ring: 255 92% 76%; --accent-raw: #a78bfa; --accent-rgb: 167 139 250; }
+html.dark[data-surface='app'][data-accent='purple'] { --primary: 270 95% 75%; --ring: 270 95% 75%; --accent-raw: #c084fc; --accent-rgb: 192 132 252; }
+html.dark[data-surface='app'][data-accent='indigo'] { --primary: 236 89% 76%; --ring: 236 89% 76%; --accent-raw: #8b93f8; --accent-rgb: 139 147 248; }
+html.dark[data-surface='app'][data-accent='cyan'] { --primary: 188 86% 53%; --ring: 188 86% 53%; --accent-raw: #22d3ee; --accent-rgb: 34 211 238; }
+html.dark[data-surface='app'][data-accent='teal'] { --primary: 172 66% 50%; --ring: 172 66% 50%; --accent-raw: #2dd4bf; --accent-rgb: 45 212 191; }
+html.dark[data-surface='app'][data-accent='green'] { --primary: 142 69% 58%; --ring: 142 69% 58%; --accent-raw: #4ade80; --accent-rgb: 74 222 128; }
+html.dark[data-surface='app'][data-accent='lime'] { --primary: 83 78% 55%; --ring: 83 78% 55%; --accent-raw: #a3e635; --accent-rgb: 163 230 53; }
+html.dark[data-surface='app'][data-accent='yellow'] { --primary: 48 96% 53%; --ring: 48 96% 53%; --accent-raw: #facc15; --accent-rgb: 250 204 21; }
+html.dark[data-surface='app'][data-accent='amber'] { --primary: 43 96% 56%; --ring: 43 96% 56%; --accent-raw: #fbbf24; --accent-rgb: 251 191 36; }
+html.dark[data-surface='app'][data-accent='orange'] { --primary: 27 96% 61%; --ring: 27 96% 61%; --accent-raw: #fb923c; --accent-rgb: 251 146 60; }
+html.dark[data-surface='app'][data-accent='red'] { --primary: 0 91% 71%; --ring: 0 91% 71%; --accent-raw: #f87171; --accent-rgb: 248 113 113; }
+html.dark[data-surface='app'][data-accent='rose'] { --primary: 351 95% 71%; --ring: 351 95% 71%; --accent-raw: #fb7185; --accent-rgb: 251 113 133; }
+html.dark[data-surface='app'][data-accent='pink'] { --primary: 329 86% 70%; --ring: 329 86% 70%; --accent-raw: #f472b6; --accent-rgb: 244 114 182; }
+
+/* Tints derived from the lighter accent need a little more alpha to read
+   against a dark surface than they do against white. */
+html.dark[data-surface='app'][data-accent] {
+  --accent-light: rgb(var(--accent-rgb) / 0.18);
+  --accent-subtle: rgb(var(--accent-rgb) / 0.1);
+  --border-accent: rgb(var(--accent-rgb) / 0.35);
+  --border-accent-strong: rgb(var(--accent-rgb) / 0.6);
+}

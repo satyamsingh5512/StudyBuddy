@@ -8,6 +8,9 @@ import '../src/styles/dashboard-glass.css';
 // StudyBuddy design language. Imported LAST so its token overrides win
 // the cascade. Removing this single line reverts the app to the previous theme.
 import '../src/styles/studybuddy-theme.css';
+// Signed-in app dark palette, scoped to html.dark[data-surface='app'] so
+// landing/auth/legal pages are unaffected.
+import '../src/styles/app-dark.css';
 import { Analytics } from '@vercel/analytics/next';
 import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 
