@@ -24,7 +24,7 @@ const glassButtonVariants = cva(
       variant: {
         default: 'text-foreground hover:text-primary',
         primary: 'text-primary-foreground bg-primary/90 hover:bg-primary',
-        ghost: 'border-transparent shadow-none bg-transparent hover:bg-white/10',
+        ghost: 'border-transparent shadow-none bg-transparent hover:bg-secondary',
       },
       size: {
         default: 'h-10 px-4 py-2 rounded-[var(--sbd-glass-radius-sm)]',
