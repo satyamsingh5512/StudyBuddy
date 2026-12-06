@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" role="img" aria-labelledby="t d">
+  <title id="t">Planner: study blocks placed into free hours</title>
+  <desc id="d">An example day from 9 AM to 9 PM. College and coaching are struck out as busy. Physics, Chemistry and Maths blocks drop into the free gaps one after another.</desc>
+  <style>
+    .sans{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .b{opacity:0;transform-box:fill-box;animation:drop 9s cubic-bezier(.2,.8,.2,1) infinite both}
+    .b1{animation-delay:.4s}.b2{animation-delay:1.1s}.b3{animation-delay:1.8s}
+    @keyframes drop{0%{opacity:0;transform:translateY(-14px)}7%{opacity:1;transform:none}88%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}
+    @media (prefers-reduced-motion:reduce){.b{animation:none;opacity:1}}
+  </style>
+  <defs>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="8" height="8" fill="#e3ddd0"/>
+      <rect width="1.2" height="8" fill="#111" fill-opacity=".22"/>
+    </pattern>
+  </defs>
+
+  <rect width="720" height="380" rx="14" fill="#f3efe6"/>
+
+  <!-- Copy -->
+  <g class="sans" fill="#111">
+    <text x="32" y="72" font-size="34" font-weight="800" letter-spacing="-.5">Plans fit the</text>
+    <text x="32" y="112" font-size="34" font-weight="800" letter-spacing="-.5">hours you have.</text>
+    <text x="32" y="152" font-size="15" fill="#4a4740">Busy time stays struck out.</text>
+    <text x="32" y="174" font-size="15" fill="#4a4740">Study blocks go into the gaps.</text>
+  </g>
+  <g class="sans" font-size="13" fill="#4a4740">
+    <circle cx="40" cy="226" r="7" fill="none" stroke="#111" stroke-width="2"/>
+    <text x="56" y="231">free</text>
+    <rect x="33" y="246" width="14" height="14" rx="3" fill="url(#hatch)"/>
+    <text x="56" y="258">busy</text>
+    <circle cx="40" cy="280" r="7" fill="#1d4dff"/>
+    <text x="56" y="285">study block</text>
+    <text x="32" y="344" font-size="12" class="mono">Example day</text>
+  </g>
+
+  <!-- Day column: 9:00 at y=40, 25px per hour -->
+  <g class="mono" font-size="11" fill="#4a4740" text-anchor="end">
+    <text x="364" y="44">9 AM</text><text x="364" y="94">11</text><text x="364" y="144">1 PM</text>
+    <text x="364" y="194">3</text><text x="364" y="244">5</text><text x="364" y="294">7</text><text x="364" y="344">9 PM</text>
+  </g>
+  <g stroke="#111" stroke-opacity=".16">
+    <line x1="376" y1="40" x2="688" y2="40"/><line x1="376" y1="90" x2="688" y2="90"/>
+    <line x1="376" y1="140" x2="688" y2="140"/><line x1="376" y1="190" x2="688" y2="190"/>
+    <line x1="376" y1="240" x2="688" y2="240"/><line x1="376" y1="290" x2="688" y2="290"/>
+    <line x1="376" y1="340" x2="688" y2="340"/>
+  </g>
+  <rect x="376" y="40" width="312" height="300" fill="none" stroke="#111" stroke-width="2" rx="6"/>
+
+  <!-- Busy -->
+  <g class="sans" font-size="13" font-weight="700" fill="#111">
+    <rect x="384" y="44" width="296" height="92" rx="5" fill="url(#hatch)"/>
+    <text x="396" y="66">College</text>
+    <rect x="384" y="243" width="296" height="34" rx="5" fill="url(#hatch)"/>
+    <text x="396" y="264">Coaching</text>
+  </g>
+
+  <!-- Study blocks -->
+  <g class="sans" font-size="13" fill="#fff">
+    <g class="b b1">
+      <rect x="384" y="167" width="296" height="34" rx="5" fill="#1d4dff"/>
+      <text x="396" y="189" font-weight="700">Physics · Rotational motion</text>
+      <text x="668" y="189" text-anchor="end" class="mono" font-size="11">2:00</text>
+    </g>
+    <g class="b b2">
+      <rect x="384" y="206" width="296" height="30" rx="5" fill="#1d4dff"/>
+      <text x="396" y="226" font-weight="700">Chemistry · Named reactions</text>
+      <text x="668" y="226" text-anchor="end" class="mono" font-size="11">3:45</text>
+    </g>
+    <g class="b b3">
+      <rect x="384" y="292" width="296" height="40" rx="5" fill="#1d4dff"/>
+      <text x="396" y="317" font-weight="700">Maths · Integration set</text>
+      <text x="668" y="317" text-anchor="end" class="mono" font-size="11">7:00</text>
+    </g>
+  </g>
+</svg>

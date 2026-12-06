@@ -1,97 +1,124 @@
 # StudyBuddy
 
-An AI-powered study companion for competitive exam preparation. Live at [sbd.satym.in](https://sbd.satym.in)
+A study planner for students preparing for JEE, NEET, UPSC and other entrance exams. It builds each day's plan inside the hours you are free, times your study, and on Android it closes the Shorts feed while you work.
 
-## Features
+Live at [sbd.satym.in](https://sbd.satym.in). Free to use: StudyBuddy does not sell subscriptions or in-app purchases.
 
-**AI Study Assistant**
-Gemini-powered study support for personalized recommendations, task suggestions, and motivational guidance based on your exam goals and progress.
+<p align="center">
+  <img src="docs/readme/planner.svg" width="720" alt="An example day: college and coaching are struck out as busy, and Physics, Chemistry and Maths blocks drop into the free hours.">
+</p>
 
-**Task Management**
-Create and track study tasks with subject categorization, difficulty levels, and question targets. Automatic progress calculation and completion tracking.
+## What it does
 
-**Study Timer**
-Pomodoro-style timer with session tracking, break management, and fullscreen focus mode. Complete history of all study sessions.
+### Plans that fit your day
 
-**Analytics Dashboard**
-Track daily study hours, task completion rates, subject-wise progress, and performance trends. Streak tracking and points system for motivation.
+Mark when you are free and when you are busy (college, coaching, travel). Then describe what you want to study, in plain words. StudyBuddy turns that into timed blocks for the day and places them only inside your free hours, cutting around anything you marked busy.
 
-**Social Learning**
-Connect with peers through friend requests, activity feeds, and leaderboards. Direct messaging and study group conversations.
+The Schedule page shows the day as an agenda: what is happening now and how long is left, what comes next, and the free time between blocks. You can change any block's time, tick blocks off, or replan the day and keep the earlier version.
 
-**Daily Reports**
-Automated summaries of study activities including hours studied, tasks completed, subject coverage, and points earned.
+<p align="center">
+  <img src="docs/readme/focus.svg" width="720" alt="A focus timer ring empties over a 25-minute session, then today's bar in the weekly study log grows.">
+</p>
 
-**Exam Content**
-Curated news, important dates, exam notifications, and study resources specific to your target examination.
+### Focus sessions that count
 
-**Schedule Management**
-Create personalized study schedules with calendar integration and reminders. Share schedules with friends for accountability.
+The focus timer logs every session. The dashboard, reports and the 90-day "Days studied" grid are all built from those logs, so they show the hours you actually studied. Points come from finished tasks and focus sessions, and your streak counts real days.
 
-**Authentication**
-Secure login with email-password. Email verification and password reset functionality.
+<p align="center">
+  <img src="docs/readme/shorts-guard.svg" width="720" alt="A phone scrolling a short-video feed; a StudyBuddy screen slides up saying the feed was closed, with a Back to study button.">
+</p>
 
-**Web Platform**
-Web application with responsive design, optimized for desktop and mobile browsers.
+### A phone that stops pulling you away (Android)
 
-**Admin Dashboard**
-User statistics, system monitoring, bulk email capabilities, and activity tracking.
+The Android app adds what a browser cannot do:
 
-## Technology Stack
+- **Shorts and Reels blocking.** Closes YouTube Shorts and Instagram Reels, all day or only during focus. Ordinary videos and chats keep working. Optional limits: a daily allowance, or a cap on how many videos you swipe through.
+- **Scroll Guard.** A short pause before you keep scrolling a feed, with four strictness levels.
+- **Per-app limits and schedules.** Daily minutes per app, or hours when an app is blocked.
+- **Strict mode.** Turning protection off takes a cool-off period you choose (up to 2 hours), so an impulse has time to pass.
+- **Notification inbox.** Holds alerts from apps you pick until your session ends. Calls, alarms and reminders always come through.
+- **Home-screen widgets, alarms with snooze, focus sounds, quiet-hours windows and a distraction-free launcher.**
 
-Next.js 16 App Router, React 18, TypeScript, Tailwind CSS, TanStack Query, Jotai, Go 1.24 with Fiber, MongoDB, Vercel, Render, Google AI, and transactional email providers.
+All of it is opt-in. Blocking uses Android's Accessibility service, and what it reads never leaves the phone. See [docs/android-apk.md](docs/android-apk.md).
 
-## Runtime and configuration
+### Everything else
 
-Use Node.js `>=20.9 <21` and Go 1.24. Install the locked frontend dependencies with `npm ci`; backend dependencies are managed by `backend/go.mod`.
+| | |
+| --- | --- |
+| **Tasks** | A daily list with difficulty levels. Unfinished tasks stay as overdue until you move or finish them. |
+| **Study rooms** | One shared timer for you and your friends, with a room leaderboard. |
+| **Goals** | A daily show-up check for each goal, with a streak. |
+| **Journal** | A dated log for mistakes and things to redo. Saves as you type, takes images and dictation. |
+| **Mentor** | Ask questions about your preparation. Answers come from an AI model, so check them against your books. Your journal is included only if you switch that on. |
+| **Exam news** | Dates, notices and preparation articles for your target exam. |
+| **Friends and messages** | Friend requests, direct messages and a points leaderboard. |
+| **Reports** | Study hours, tasks completed and subject coverage, day by day. |
 
-Required backend variables:
+## How it is built
 
-- `MONGODB_URI`: MongoDB connection URI.
-- `SESSION_SECRET`: unique random secret of at least 32 bytes. The API exits when it is missing or weak.
-- `NODE_ENV=production`: enables `Secure`, `SameSite=None` session cookies for HTTPS deployments.
-- One or more trusted app origins in `CLIENT_URL`, `NEXT_PUBLIC_APP_URL`, or comma-separated `ALLOWED_ORIGINS`.
+- **Web app:** Next.js 16 (App Router), React 18, TypeScript, Tailwind CSS, TanStack Query and Jotai. Deployed on Vercel.
+- **API:** Go 1.24 with Fiber, MongoDB Atlas, optional Redis. Deployed on Render (see `render.yaml`).
+- **Android:** a Capacitor shell around the web app, plus native Kotlin packages in `resources/android/` for blocking, widgets, alarms and the rest.
+- **AI:** OpenRouter or Groq for plans, Mentor and news.
+- **Email:** Resend for sign-up and password codes.
 
-Required frontend variables:
+## Running it locally
 
-- `BACKEND_API_URL`: server-side API base URL including `/api`, for example `https://api.example.com/api`. Next.js proxies the browser-visible `/api` path to this URL.
-- `NEXT_PUBLIC_APP_URL`: canonical app origin, for example `https://app.example.com`.
+Use Node.js 24 and Go 1.24.
 
-`NEXT_PUBLIC_API_URL` is accepted only as a backwards-compatible proxy-target fallback. Browser requests always use the same-origin `/api` path so `connect.sid` remains a first-party cookie.
+```bash
+npm ci
+npm run dev                       # web app on http://localhost:3000
+cd backend && go run .            # API, reads ../.env outside production
+```
 
-Optional integrations require their corresponding Google OAuth, AI provider, and email provider variables. See the deployment platform configuration rather than committing secrets to the repository.
+Checks:
 
-## Session and origin deployment requirements
+```bash
+npm run lint
+npx tsc --noEmit
+npm run test:frontend
+cd backend && go test ./...
+```
 
-Browser authentication is cookie-only through the `connect.sid` HttpOnly cookie. Tokens are not returned to JavaScript, stored in local storage, placed in URLs, or accepted as bearer credentials. Logout and password reset revoke outstanding sessions for the account.
+## Configuration
 
-Production app and API endpoints must use HTTPS. Browsers must call the app's same-origin `/api` path rather than the backend hostname directly; the exact frontend origin must still be configured in the backend trusted-origin variables because the proxy forwards browser origins. If Google OAuth is enabled, authorize `https://<app-origin>/api/auth/google/callback` in Google Cloud and use that value for `GOOGLE_CALLBACK_URL`, or leave it unset so `CLIENT_URL` supplies the app origin. Validate the flow in a real target browser; command-line API checks do not exercise browser cookie policy.
+Required for the API:
 
-Health endpoints are:
+- `MONGODB_URI`: MongoDB connection string.
+- `SESSION_SECRET`: a random secret of at least 32 bytes. The API will not start without it.
+- `NODE_ENV=production`: turns on `Secure`, `SameSite=None` session cookies for HTTPS.
+- The app origin in `CLIENT_URL`, `NEXT_PUBLIC_APP_URL` or the comma-separated `ALLOWED_ORIGINS`. Requests from any other browser origin are refused.
 
-- `/api/health/live` for process liveness.
-- `/api/health/ready` for MongoDB-backed readiness.
-- `/api/health` for compatibility with existing monitors.
+Required for the web app:
 
-## Quality gates
+- `BACKEND_API_URL`: the API base URL including `/api`, for example `https://studybuddy-go-backend.onrender.com/api`. Next.js proxies the browser's same-origin `/api` path to it.
+- `NEXT_PUBLIC_APP_URL`: the app's public origin.
 
-The CI workflow runs frontend lint, TypeScript, production build, and critical dependency audit checks plus backend race tests, vet, and build checks. Local equivalents are documented in [Production readiness](docs/production-readiness.md).
+Google sign-in, the AI providers and email each need their own keys. Set them in the hosting dashboards, never in the repository.
 
-See [Production readiness](docs/production-readiness.md) for shipped architecture decisions, residual risks, and release verification requirements.
+### Sessions
+
+Sign-in uses one HttpOnly cookie, `connect.sid`. Tokens never reach JavaScript, local storage or URLs. Browsers always call the app's own `/api` path, so the cookie stays first-party. Logging out or resetting a password ends every session on the account.
+
+If Google sign-in is on, authorise `https://<app-origin>/api/auth/google/callback` in Google Cloud and use it as `GOOGLE_CALLBACK_URL`.
+
+### Health checks
+
+- `/api/health/live`: the process is up.
+- `/api/health/ready`: the database answers.
+- `/api/health`: kept for older monitors.
+
+### Offline and notifications
+
+The service worker caches public static files only, never API responses or account pages. While you are signed in, the app keeps the last data it loaded and queues supported changes until the connection returns. Web reminders work only while StudyBuddy is open; the Android app's alarms work with the app closed.
+
+More detail: [Production readiness](docs/production-readiness.md).
 
 ## License
 
-Proprietary software. All rights reserved.
+Proprietary. All rights reserved.
 
 ## Contact
 
-Visit [sbd.satym.in](https://sbd.satym.in) for support and inquiries.
-
-
-## Personalization, reminders, and PWA
-
-Authenticated users can show, hide, and reorder an allowlisted set of dashboard widgets. Compact widgets include a daily summary, weekly check-in link, achievement preview, and batch Quick Show-up with per-goal results. Profile preferences also store an IANA timezone, sans/mono/serif font, accessible accent selection, foreground show-up reminder schedule, and Mentor journal-context default.
-
-Show-up and schedule reminders are foreground browser helpers: in-app toasts work only while StudyBuddy is open, and optional browser notifications require an explicit permission action in Settings. They do not guarantee closed-app or background delivery.
-
-StudyBuddy includes an installable web app manifest and a static-only service worker. The worker caches versioned public assets only; it never caches `/api` traffic, navigation HTML, authentication/private responses, schedules, or account data. Authenticated content and AI functionality require a network connection. See the protected `/help` page for platform-specific installation guidance and browser limitations.
+studybuddy5512@gmail.com, or the support page at [sbd.satym.in/support](https://sbd.satym.in/support).

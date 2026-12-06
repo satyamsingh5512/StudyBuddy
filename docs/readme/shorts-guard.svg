@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" role="img" aria-labelledby="t d">
+  <title id="t">Android: the short-video feed closes while you study</title>
+  <desc id="d">A phone scrolls a short-video feed. A StudyBuddy screen slides up, says the feed was closed, and offers a button back to studying.</desc>
+  <style>
+    .sans{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .feed{animation:scroll 7s cubic-bezier(.6,0,.3,1) infinite}
+    @keyframes scroll{0%,8%{transform:translateY(0)}20%,28%{transform:translateY(-212px)}40%,100%{transform:translateY(-424px)}}
+    .sheet{animation:up 7s cubic-bezier(.2,.8,.2,1) infinite}
+    @keyframes up{0%,42%{transform:translateY(330px)}52%,92%{transform:translateY(0)}100%{transform:translateY(330px)}}
+    @media (prefers-reduced-motion:reduce){.feed{animation:none}.sheet{animation:none;transform:none}}
+  </style>
+  <defs>
+    <clipPath id="screen"><rect x="452" y="38" width="176" height="304" rx="18"/></clipPath>
+  </defs>
+
+  <rect width="720" height="380" rx="14" fill="#1d4dff"/>
+
+  <g class="sans" fill="#fff">
+    <text x="32" y="80" font-size="34" font-weight="800" letter-spacing="-.5">The feed closes</text>
+    <text x="32" y="120" font-size="34" font-weight="800" letter-spacing="-.5">while you study.</text>
+    <text x="32" y="164" font-size="15" fill="#dbe3ff">On Android, StudyBuddy closes YouTube</text>
+    <text x="32" y="186" font-size="15" fill="#dbe3ff">Shorts and Instagram Reels, all day or only</text>
+    <text x="32" y="208" font-size="15" fill="#dbe3ff">during focus. Videos and chats still work.</text>
+    <text x="32" y="250" font-size="13" fill="#dbe3ff" class="mono">Opt-in · uses Android Accessibility</text>
+    <text x="32" y="270" font-size="13" fill="#dbe3ff" class="mono">Nothing it sees leaves the phone</text>
+  </g>
+
+  <!-- Phone -->
+  <rect x="440" y="24" width="200" height="332" rx="28" fill="#111"/>
+  <g clip-path="url(#screen)">
+    <rect x="452" y="38" width="176" height="304" fill="#2a2a2a"/>
+    <g class="feed">
+      <rect x="452" y="38" width="176" height="208" fill="#3a3a3a"/>
+      <rect x="464" y="206" width="90" height="8" rx="4" fill="#fff" fill-opacity=".7"/>
+      <rect x="464" y="222" width="60" height="8" rx="4" fill="#fff" fill-opacity=".45"/>
+      <rect x="452" y="250" width="176" height="208" fill="#474747"/>
+      <rect x="464" y="418" width="100" height="8" rx="4" fill="#fff" fill-opacity=".7"/>
+      <rect x="464" y="434" width="70" height="8" rx="4" fill="#fff" fill-opacity=".45"/>
+      <rect x="452" y="462" width="176" height="208" fill="#3a3a3a"/>
+    </g>
+    <g class="sheet">
+      <rect x="452" y="38" width="176" height="304" fill="#f3efe6"/>
+      <g class="sans" fill="#111">
+        <circle cx="474" cy="86" r="9" fill="none" stroke="#111" stroke-width="2.5"/>
+        <text x="466" y="134" font-size="20" font-weight="800">Feed closed</text>
+        <text x="466" y="160" font-size="12" fill="#4a4740">Focus session running.</text>
+        <text x="466" y="178" font-size="12" fill="#4a4740">18 min left.</text>
+        <rect x="466" y="282" width="148" height="40" rx="8" fill="#1d4dff"/>
+        <text x="540" y="307" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">Back to study</text>
+      </g>
+    </g>
+  </g>
+</svg>
