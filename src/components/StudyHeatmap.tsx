@@ -5,113 +5,161 @@ import {
   GlassCardHeader as CardHeader,
   GlassCardTitle as CardTitle,
 } from '@/components/dashboard/glass';
-import { Flame } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { QueryErrorState } from './QueryErrorState';
+import { useTimerAnalytics } from '@/lib/queries';
 
-interface HeatmapData {
+const DAYS = 90;
+
+interface HeatmapDay {
   date: string;
+  minutes: number;
   level: 0 | 1 | 2 | 3 | 4;
-  count: number;
 }
 
-interface StudyHeatmapProps {
-  data?: HeatmapData[];
+/**
+ * Levels are fixed minute bands rather than relative to the user's best day,
+ * so the same colour always means the same amount of study.
+ */
+function levelFor(minutes: number): HeatmapDay['level'] {
+  if (minutes <= 0) return 0;
+  if (minutes < 30) return 1;
+  if (minutes < 90) return 2;
+  if (minutes < 180) return 3;
+  return 4;
 }
 
-const generateMockHeatmapData = (): HeatmapData[] => {
-  const data: HeatmapData[] = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+function formatMinutes(minutes: number): string {
+  if (minutes <= 0) return 'No study';
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h === 0) return `${m}m studied`;
+  return m === 0 ? `${h}h studied` : `${h}h ${m}m studied`;
+}
 
-  for (let i = 89; i >= 0; i--) {
-    const date = new Date(today);
-    date.setDate(date.getDate() - i);
-    const isRecent = i < 30;
-    const rand = Math.random();
-    let level: HeatmapData['level'] = 0;
-    let count = 0;
+function formatDay(date: string): string {
+  // Parse as a local date so "2026-12-06" is not shifted by the UTC offset.
+  const [y, mo, d] = date.split('-').map(Number);
+  return new Date(y, (mo || 1) - 1, d || 1).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+}
 
-    if (rand > 0.8) {
-      level = 4;
-      count = Math.floor(Math.random() * 5) + 8;
-    } else if (rand > 0.6) {
-      level = 3;
-      count = Math.floor(Math.random() * 4) + 4;
-    } else if (rand > 0.4 || (isRecent && rand > 0.2)) {
-      level = 2;
-      count = Math.floor(Math.random() * 3) + 2;
-    } else if (rand > 0.2 || isRecent) {
-      level = 1;
-      count = 1;
-    }
-
-    data.push({ date: date.toISOString().split('T')[0], level, count });
-  }
-
-  return data;
+const LEVEL_CLASS: Record<HeatmapDay['level'], string> = {
+  0: 'bg-foreground/10',
+  1: 'bg-primary/30',
+  2: 'bg-primary/50',
+  3: 'bg-primary/75',
+  4: 'bg-primary',
 };
 
-export default function StudyHeatmap({ data }: StudyHeatmapProps) {
-  const heatmapData = useMemo(() => data ?? generateMockHeatmapData(), [data]);
-  const weeks = useMemo(() => {
-    const chunks: HeatmapData[][] = [];
-    for (let i = 0; i < heatmapData.length; i += 7) {
-      chunks.push(heatmapData.slice(i, i + 7));
-    }
-    return chunks;
-  }, [heatmapData]);
+const LEGEND: Array<{ level: HeatmapDay['level']; label: string }> = [
+  { level: 0, label: 'none' },
+  { level: 1, label: 'under 30m' },
+  { level: 2, label: '30-90m' },
+  { level: 3, label: '1.5-3h' },
+  { level: 4, label: '3h+' },
+];
 
-  const getColorClass = (level: number) => {
-    switch (level) {
-      case 4: return 'bg-primary shadow-[0_0_10px_rgba(108,71,255,0.8)] border border-primary/50 z-10';
-      case 3: return 'bg-primary/80 border border-primary/20';
-      case 2: return 'bg-primary/50 border border-primary/10';
-      case 1: return 'bg-primary/30';
-      default: return 'bg-secondary/50 block';
-    }
-  };
+/** Focus-timer minutes per day for the last 90 days, from /timer/analytics. */
+export default function StudyHeatmap() {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const { data, isLoading, isError, refetch, isRefetching } = useTimerAnalytics(DAYS, timezone);
+
+  const days = useMemo<HeatmapDay[]>(() => {
+    const source = Array.isArray(data) ? data : [];
+    return source
+      .filter((raw) => typeof raw?.date === 'string')
+      .map((raw) => {
+        const hours = Number(raw.studyHours);
+        const minutes = Number.isFinite(hours) && hours > 0 ? hours * 60 : 0;
+        return { date: raw.date as string, minutes, level: levelFor(minutes) };
+      });
+  }, [data]);
+
+  const weeks = useMemo(() => {
+    const chunks: HeatmapDay[][] = [];
+    for (let i = 0; i < days.length; i += 7) chunks.push(days.slice(i, i + 7));
+    return chunks;
+  }, [days]);
+
+  const activeDays = days.filter((d) => d.minutes > 0).length;
 
   return (
-    <Card className="shadow-xl overflow-hidden group">
-      <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
+    <Card className="overflow-hidden">
+      <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between gap-3">
         <CardTitle className="text-sm font-semibold tracking-tight flex items-center gap-2">
-          <span className="flex items-center gap-2 text-foreground">
-            <Flame className="h-4 w-4 text-orange-500" /> Consistency Activity
-          </span>
+          <CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />
+          Days studied
         </CardTitle>
-        <div className="text-xs text-muted-foreground font-mono">Last 90 Days</div>
+        <p className="text-xs text-muted-foreground font-mono">
+          {isLoading || isError ? `Last ${DAYS} days` : `${activeDays} of ${days.length} days`}
+        </p>
       </CardHeader>
-      <CardContent className="pt-4 pb-4 overflow-x-auto scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
-        <TooltipProvider delayDuration={50}>
-          <div className="flex gap-1 min-w-max">
-            {weeks.map((week, weekIndex) => (
-              <div key={`week-${weekIndex}`} className="flex flex-col gap-1">
-                {week.map((day) => (
-                  <Tooltip key={day.date}>
-                    <TooltipTrigger asChild>
-                      <div
-                        className={`w-3 h-3 rounded-[3px] transition-transform duration-150 hover:scale-125 hover:z-20 cursor-crosshair ${getColorClass(day.level)}`}
-                      />
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="text-xs font-mono bg-background/90 backdrop-blur-xl border border-border/50 text-foreground px-3 py-2 shadow-xl z-50">
-                      <p>{day.count} {day.count === 1 ? 'task' : 'tasks'} on {new Date(day.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
-              </div>
-            ))}
-          </div>
-        </TooltipProvider>
+      <CardContent className="pt-4 pb-4">
+        {isError ? (
+          <QueryErrorState
+            title="Could not load your study days"
+            onRetry={refetch}
+            retrying={isRefetching}
+          />
+        ) : isLoading ? (
+          <div className="h-[118px] rounded-lg bg-muted animate-pulse" aria-label="Loading study days" />
+        ) : (
+          <>
+            <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
+              <TooltipProvider delayDuration={50}>
+                <div className="flex gap-1 min-w-max p-1">
+                  {weeks.map((week, weekIndex) => (
+                    <div key={`week-${weekIndex}`} className="flex flex-col gap-1">
+                      {week.map((day) => {
+                        const label = `${formatMinutes(day.minutes)} on ${formatDay(day.date)}`;
+                        return (
+                          <Tooltip key={day.date}>
+                            <TooltipTrigger asChild>
+                              <div
+                                tabIndex={0}
+                                role="img"
+                                aria-label={label}
+                                className={`w-3 h-3 rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${LEVEL_CLASS[day.level]}`}
+                              />
+                            </TooltipTrigger>
+                            <TooltipContent
+                              side="top"
+                              className="text-xs font-mono bg-background border border-border text-foreground px-3 py-2 z-50"
+                            >
+                              <p>{label}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </TooltipProvider>
+            </div>
 
-        <div className="flex items-center justify-end gap-2 mt-4 text-xs font-mono text-muted-foreground">
-          <span>Less</span>
-          <div className="flex gap-1">
-            {[0, 1, 2, 3, 4].map((level) => (
-              <div key={`legend-${level}`} className={`w-3 h-3 rounded-[2px] ${getColorClass(level)}`} />
-            ))}
-          </div>
-          <span>More</span>
-        </div>
+            {activeDays === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                Nothing logged yet. Each focus session you finish fills in its day here.
+              </p>
+            ) : (
+              <ul
+                className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 mt-4 text-xs font-mono text-muted-foreground"
+                aria-label="Colour key"
+              >
+                {LEGEND.map(({ level, label }) => (
+                  <li key={level} className="flex items-center gap-1">
+                    <span className={`w-3 h-3 rounded-[2px] ${LEVEL_CLASS[level]}`} aria-hidden="true" />
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </CardContent>
     </Card>
   );
