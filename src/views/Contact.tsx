@@ -17,11 +17,15 @@ export default function Contact() {
 
     const CONTACT_EMAIL = 'studybuddy5512@gmail.com';
 
-    const handleCopyEmail = () => {
-        navigator.clipboard.writeText(CONTACT_EMAIL);
-        setCopied(true);
-        toast({ title: 'Email copied to clipboard' });
-        setTimeout(() => setCopied(false), 2000);
+    const handleCopyEmail = async () => {
+        try {
+            await navigator.clipboard.writeText(CONTACT_EMAIL);
+            setCopied(true);
+            toast({ title: 'Email address copied' });
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            toast({ title: 'Could not copy', description: `The address is ${CONTACT_EMAIL}.`, variant: 'destructive' });
+        }
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -52,7 +56,7 @@ export default function Contact() {
                     <div className="text-center mb-8">
                         <h1 className="text-3xl font-bold mb-2">Contact Us</h1>
                         <p className="text-muted-foreground">
-                            Have questions or feedback? We'd love to hear from you.
+                            Questions, bug reports and feedback all go to one inbox.
                         </p>
                     </div>
 
@@ -60,20 +64,20 @@ export default function Contact() {
                         <Card className="border-primary/20 bg-primary/5">
                             <CardContent className="flex flex-col items-center justify-center p-6 text-center gap-4">
                                 <div className="w-12 h-12 bg-background rounded-full flex items-center justify-center shadow-sm text-primary">
-                                    <Mail className="w-6 h-6" />
+                                    <Mail className="w-6 h-6" aria-hidden="true" />
                                 </div>
                                 <div>
-                                    <h3 className="font-medium mb-1">Email Us Directly</h3>
+                                    <h3 className="font-medium mb-1">Email address</h3>
                                     <p className="text-sm text-muted-foreground mb-3">
-                                        Click to copy our support email address
+                                        Tap the address to copy it.
                                     </p>
                                     <Button
                                         variant="outline"
                                         className="gap-2 font-mono text-sm h-auto py-2"
-                                        onClick={handleCopyEmail}
+                                        onClick={() => void handleCopyEmail()}
                                     >
                                         {CONTACT_EMAIL}
-                                        {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                                        {copied ? <Check className="w-4 h-4 text-success" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
                                     </Button>
                                 </div>
                             </CardContent>
@@ -81,32 +85,34 @@ export default function Contact() {
 
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-lg">Send a Message</CardTitle>
+                                <CardTitle className="text-lg">Write a message</CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <form onSubmit={handleSubmit} className="space-y-4">
                                     <div className="space-y-2">
-                                        <label className="text-sm font-medium">Subject</label>
+                                        <label htmlFor="contact-subject" className="text-sm font-medium">Subject</label>
                                         <Input
-                                            placeholder="How can we help?"
+                                            id="contact-subject"
+                                            placeholder="For example: timer stops when the screen locks"
                                             value={subject}
                                             onChange={(e) => setSubject(e.target.value)}
                                             required
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-sm font-medium">Message</label>
+                                        <label htmlFor="contact-message" className="text-sm font-medium">Message</label>
                                         <textarea
+                                            id="contact-message"
                                             className="glass-control w-full min-h-[150px] rounded-xl px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                            placeholder="Tell us what's on your mind..."
+                                            placeholder="What happened, and what you expected instead"
                                             value={message}
                                             onChange={(e) => setMessage(e.target.value)}
                                             required
                                         />
                                     </div>
                                     <Button type="submit" className="w-full gap-2">
-                                        <Send className="w-4 h-4" />
-                                        Open Email Client
+                                        <Send className="w-4 h-4" aria-hidden="true" />
+                                        Open in your email app
                                     </Button>
                                 </form>
                             </CardContent>
