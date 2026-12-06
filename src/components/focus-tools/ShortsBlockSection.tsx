@@ -279,7 +279,7 @@ export const ShortsBlockSection = memo(function ShortsBlockSection({
           {shortsBlock.strictActive && <Badge variant="secondary">In force now</Badge>}
         </div>
         <p className="text-xs text-muted-foreground">
-          Backs you out of the screens that would switch StudyGuard off — the accessibility list,
+          Backs you out of the screens that would switch StudyGuard off: the accessibility list,
           StudyBuddy&apos;s app info page, and the uninstall dialog. It does not stop you getting
           there; it just makes it a decision rather than a reflex.
         </p>
