@@ -1,9 +1,8 @@
 import { useNavigate, Link } from '@/lib/router';
-import { ArrowLeft, Search, HelpCircle, Mail, ChevronDown } from 'lucide-react';
+import { ArrowLeft, HelpCircle, Mail, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import UnifiedPageWrapper from '@/components/UnifiedPageWrapper';
 import Logo from '@/components/Logo';
-import { Input } from '@/components/ui/input';
 
 export default function Support() {
     const navigate = useNavigate();
@@ -16,7 +15,7 @@ export default function Support() {
                     <div className="container mx-auto px-6 h-16 flex items-center justify-between max-w-4xl">
                         <div className="flex items-center gap-2">
                             <Logo className="w-5 h-5" />
-                            <span className="font-medium">StudyBuddy Help Center</span>
+                            <span className="font-medium">StudyBuddy support</span>
                         </div>
                         <Button onClick={() => navigate('/')} size="sm" variant="ghost">
                             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -28,11 +27,10 @@ export default function Support() {
                 {/* Hero */}
                 <div className="glass-panel border-x-0 py-12">
                     <div className="container mx-auto px-6 max-w-2xl text-center">
-                        <h1 className="text-3xl font-bold mb-4">How can we help you?</h1>
-                        <div className="relative max-w-md mx-auto">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input className="pl-9 bg-background/80 backdrop-blur-sm" placeholder="Search for answers..." />
-                        </div>
+                        <h1 className="text-3xl font-bold mb-3">Support</h1>
+                        <p className="text-muted-foreground">
+                            Answers to the questions people email about most, and how to reach us.
+                        </p>
                     </div>
                 </div>
 
@@ -42,8 +40,8 @@ export default function Support() {
                         {/* FAQs */}
                         <section>
                             <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-                                <HelpCircle className="h-6 w-6 text-primary" />
-                                Frequently Asked Questions
+                                <HelpCircle className="h-6 w-6 text-primary" aria-hidden="true" />
+                                Common questions
                             </h2>
                             <div className="w-full space-y-4">
                                 <details className="glass-card group rounded-lg px-4 py-2 [&_summary::-webkit-details-marker]:hidden">
@@ -62,7 +60,7 @@ export default function Support() {
                                         <ChevronDown className="h-4 w-4 transition-transform group-open:-rotate-180" />
                                     </summary>
                                     <p className="mt-2 text-sm text-muted-foreground border-t pt-3 leading-relaxed">
-                                        Yes! StudyBuddy is currently free for all students. We are committed to democratizing education access.
+                                        Yes. StudyBuddy does not sell subscriptions or in-app purchases, and every feature is available to every account.
                                     </p>
                                 </details>
 
@@ -72,7 +70,7 @@ export default function Support() {
                                         <ChevronDown className="h-4 w-4 transition-transform group-open:-rotate-180" />
                                     </summary>
                                     <p className="mt-2 text-sm text-muted-foreground border-t pt-3 leading-relaxed">
-                                        StudyBuddy does not currently provide a self-service account deletion button. Contact support from this page to request deletion; we will verify the account before processing the request.
+                                        Go to Settings, then Delete account. StudyBuddy emails you a code to confirm, then removes your profile and every task, goal, journal entry, note, schedule, message and study record. It cannot be undone.
                                     </p>
                                 </details>
 
@@ -82,7 +80,7 @@ export default function Support() {
                                         <ChevronDown className="h-4 w-4 transition-transform group-open:-rotate-180" />
                                     </summary>
                                     <p className="mt-2 text-sm text-muted-foreground border-t pt-3 leading-relaxed">
-                                        Authenticated study data, AI features, and syncing require an internet connection. The PWA caches only public static assets; it does not cache schedules, API responses, navigation pages, or account data for offline access.
+                                        Partly. While you are signed in, StudyBuddy keeps the last data it loaded and queues supported changes on the device, then sends them when the connection returns. AI features (plans, Mentor, news) need a connection, and pages you have not opened yet will not load offline.
                                     </p>
                                 </details>
                             </div>
@@ -91,11 +89,11 @@ export default function Support() {
                         {/* Contact */}
                         <section className="glass-card rounded-xl p-8 text-center">
                             <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                                <Mail className="h-6 w-6" />
+                                <Mail className="h-6 w-6" aria-hidden="true" />
                             </div>
-                            <h2 className="text-xl font-bold mb-2">Still need support?</h2>
+                            <h2 className="text-xl font-bold mb-2">Email us</h2>
                             <p className="text-muted-foreground mb-6">
-                                Our team is here to help you with any technical issues or questions. Signed-in users can also read the <Link to="/help" className="text-primary underline underline-offset-4">feature and installation guide</Link>.
+                                Write about a bug, a sign-in problem or anything the answers above do not cover. Signed-in users can also read the <Link to="/help" className="text-primary underline underline-offset-4">feature and installation guide</Link>.
                             </p>
                             <a
                                 href="mailto:studybuddy5512@gmail.com"
