@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Newspaper, Calendar, TrendingUp, AlertCircle, Sparkles, RefreshCw, Search, X } from 'lucide-react';
+import { Newspaper, Calendar, TrendingUp, AlertCircle, Lightbulb, RefreshCw, Search, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 
@@ -36,9 +36,9 @@ const categoryIcons = {
   announcement: AlertCircle,
   syllabus: Newspaper,
   notification: TrendingUp,
-  tips: Sparkles,
-  motivation: Sparkles,
-  strategy: Sparkles,
+  tips: Lightbulb,
+  motivation: Lightbulb,
+  strategy: Lightbulb,
   result: TrendingUp,
 } as const;
 
