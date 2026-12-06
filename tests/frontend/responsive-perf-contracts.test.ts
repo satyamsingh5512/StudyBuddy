@@ -93,15 +93,16 @@ test('Invite view uses min-h-11 buttons and break-words text', async () => {
   assert.match(invite, /pb-\[max\(2\.5rem,env\(safe-area-inset-bottom\)\)\]/);
 });
 
-test('Global CSS reduces blur radius on small screens', async () => {
+test('Global CSS keeps surfaces flat: no backdrop blur on the glass utilities', async () => {
   const root = process.cwd();
   const css = await read(root, 'src/index.css');
+  const glassCss = await read(root, 'src/styles/dashboard-glass.css');
 
-  // Mobile media query must reduce blur, not remove it entirely
-  assert.match(css, /@media \(max-width: 767px\)/);
-  assert.match(css, /backdrop-filter:\s*blur\(8px\)\s*saturate\(140%\)/);
-  assert.match(css, /backdrop-filter:\s*blur\(10px\)\s*saturate\(150%\)/);
-  assert.match(css, /backdrop-filter:\s*blur\(6px\)\s*saturate\(130%\)/);
+  // studybuddy-theme.css declares "no frosted panels". The legacy .glass*
+  // and .sbd-glass names stay for compatibility but must not blur, at any
+  // breakpoint, so the shell, cards and modals never stack blur layers.
+  assert.doesNotMatch(css, /backdrop-filter/);
+  assert.doesNotMatch(glassCss, /backdrop-filter/);
 });
 
 test('Global CSS respects prefers-reduced-motion', async () => {
