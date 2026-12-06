@@ -10,7 +10,7 @@ import {
   Lightbulb,
   PencilLine,
   Search,
-  Sparkles,
+  CalendarPlus,
   Trash2,
   X,
 } from 'lucide-react';
@@ -149,7 +149,7 @@ export default function AIScheduleGenerator({ onGenerated, selectedDate }: AISch
       <GlassCardHeader className="border-b border-border/40 bg-muted/30 pb-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-background">
-            <Sparkles className="h-4 w-4 text-primary" />
+            <CalendarPlus className="h-4 w-4 text-primary" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold leading-tight">Create study plan</h3>
@@ -239,7 +239,7 @@ Example: "DSA Trees + Graphs, Maths Calculus, one mock test. Free 9 AM–8 PM, s
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" />
+                <CalendarPlus className="h-4 w-4" aria-hidden="true" />
                 Generate schedule
               </>
             )}
