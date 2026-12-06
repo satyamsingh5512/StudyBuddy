@@ -73,7 +73,7 @@ export const navSections: NavSection[] = [
   {
     id: 'workspace',
     label: 'Workspace',
-    icon: Bot,
+    icon: BookOpen,
     items: [
       { path: '/mentor', label: 'Mentor', icon: Bot },
       { path: '/journal', label: 'Journal', icon: BookOpen },
