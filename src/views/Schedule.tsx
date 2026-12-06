@@ -10,7 +10,7 @@ import {
   ChevronRight,
   ListChecks,
   Clock,
-  Sparkles,
+  CalendarPlus,
   Info,
 } from 'lucide-react';
 import {
@@ -297,7 +297,7 @@ export default function Schedule() {
               onClick={() => setShowGenerator((p) => !p)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
               {showGenerator ? 'Hide planner' : 'New plan'}
             </button>
           </div>
@@ -447,7 +447,7 @@ export default function Schedule() {
               <GlassCardHeader className="border-b border-border/50 px-4 py-3">
                 <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <Clock className="h-3.5 w-3.5" />
-                  Day planner — drag &amp; drop
+                  Day planner: drag to move
                 </p>
               </GlassCardHeader>
               <GlassCardContent className="px-3 py-4">
@@ -505,7 +505,7 @@ export default function Schedule() {
                   onClick={() => setShowGenerator(true)}
                   className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
                   Create plan
                 </button>
               </GlassCardContent>
