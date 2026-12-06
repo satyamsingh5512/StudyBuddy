@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Lock, Eye, EyeOff, Mail, ArrowLeft, Sparkles, CalendarClock, Clock3 } from 'lucide-react';
+import { Lock, Eye, EyeOff, Mail, ArrowLeft, Target, CalendarClock, Clock3 } from 'lucide-react';
 import { soundManager } from '../lib/sounds';
 import { useToast } from '@/components/ui/use-toast';
 import { SuccessConfetti } from '@/components/SuccessConfetti';
@@ -164,7 +164,7 @@ export default function Auth() {
 
         soundManager.playLogin();
         toast({
-          title: 'Success!',
+          title: 'Email verified',
           description: data.message || 'Email verified. You are now logged in.',
         });
         setShowSuccess(true);
@@ -198,7 +198,7 @@ export default function Auth() {
         }
 
         soundManager.playLogin();
-        toast({ title: 'Welcome back!', description: 'Login successful' });
+        toast({ title: 'Signed in' });
         setShowSuccess(true);
         setTimeout(() => {
           window.location.href = '/dashboard';
@@ -262,8 +262,6 @@ export default function Auth() {
     soundManager.playClick();
   };
 
-  // Stars and Theme elements moved to BackgroundElements.tsx and global styles
-
   // Shared field styling keeps every control on the same translucent surface
   // instead of the previous hard-filled boxes.
   const fieldClass =
@@ -274,10 +272,6 @@ export default function Auth() {
       <AnimatePresence>{showSuccess && <SuccessConfetti />}</AnimatePresence>
 
       <div className="relative flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
-        {/* Soft tonal glow so the card sits in the page instead of on top of it */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute left-1/2 top-1/2 h-[40rem] w-[40rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[130px]" />
-        </div>
 
         {/* Theme Toggle */}
         <div className="absolute right-3 top-3 z-50 sm:right-6 sm:top-6">
@@ -302,40 +296,33 @@ export default function Auth() {
         >
           {/* Left Panel — same colour family as the app, no grey block */}
           <div className="relative hidden overflow-hidden md:block md:border-r md:border-white/10">
-            <img
-              src="https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&q=80"
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover opacity-30 dark:opacity-20"
-            />
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/85 via-primary/55 to-[#2563EB]/70" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-white/10" />
+            {/* Flat brand-blue panel: the one accent, used once on this screen. */}
+            <div className="absolute inset-0 bg-primary" />
 
             <div className="absolute left-6 top-6 z-10">
               <button
                 type="button"
                 onClick={() => (window.location.href = '/')}
                 aria-label="Back to home"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur-sm transition-all duration-200 hover:bg-white/20"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 text-white transition-colors duration-150 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ArrowLeft className="h-5 w-5" />
               </button>
             </div>
 
             <div className="absolute bottom-10 left-10 right-10 z-10 text-white">
-              <h2 className="font-heading text-3xl font-semibold tracking-tight">Study Smarter</h2>
-              <p className="mt-2 text-sm leading-relaxed text-white/80">
-                Join a community of students hitting their goals with AI-guided plans, focused
-                sessions, and honest progress.
+              <h2 className="font-heading text-3xl font-semibold tracking-tight">Plan the day you actually have.</h2>
+              <p className="mt-2 text-sm leading-relaxed text-white/90">
+                A study planner for JEE, NEET, UPSC and other entrance exams. Free to use.
               </p>
-              <ul className="mt-7 space-y-3 text-sm text-white/85">
+              <ul className="mt-7 space-y-3 text-sm text-white">
                 {[
                   { icon: CalendarClock, text: 'Plans built around your real availability' },
                   { icon: Clock3, text: 'Focused timed sessions with full history' },
-                  { icon: Sparkles, text: 'AI suggestions tuned to your exam' },
+                  { icon: Target, text: 'Daily goals with a streak that counts real days' },
                 ].map((item) => (
                   <li key={item.text} className="flex items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/40">
                       <item.icon size={15} aria-hidden="true" />
                     </span>
                     {item.text}
@@ -359,7 +346,7 @@ export default function Auth() {
               </div>
 
               <h2 className="font-heading text-3xl font-semibold tracking-tight text-foreground mb-2">
-                {authType === 'signin' && 'Welcome Back!'}
+                {authType === 'signin' && 'Log in'}
                 {authType === 'signup' && 'Create an Account'}
                 {(authType === 'verify-signup' || authType === 'verify-reset') && 'Verification'}
                 {authType === 'forgot-password' && 'Reset Password'}
@@ -638,7 +625,7 @@ export default function Auth() {
                 <button
                   type="submit"
                   disabled={isLoading || (authType === 'signup' && !agreeTerms)}
-                  className="mt-4 h-12 w-full rounded-2xl bg-gradient-to-r from-primary to-[#2563EB] text-sm font-semibold text-primary-foreground shadow-[0_12px_30px_-12px_hsl(var(--primary)/0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.08] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:brightness-100"
+                  className="mt-4 h-12 w-full rounded-2xl bg-primary text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-primary"
                 >
                   {isLoading
                     ? 'Please wait...'
