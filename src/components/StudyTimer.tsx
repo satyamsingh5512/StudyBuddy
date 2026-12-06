@@ -442,14 +442,15 @@ export default function StudyTimer() {
             <Button
               onClick={toggleExpanded}
               size="icon"
-              className="h-14 w-14 sm:h-12 sm:w-12 rounded-full bg-white/80 dark:bg-black/50 backdrop-blur-xl border border-white/20 shadow-sm hover:shadow-md hover:bg-white/90 dark:hover:bg-black/60 transition-all duration-200"
-              title="Open Pomodoro Timer"
+              className="h-14 w-14 sm:h-12 sm:w-12 rounded-full bg-background text-foreground border border-border hover:bg-secondary transition-colors duration-150"
+              title="Open Pomodoro timer"
+              aria-label="Open Pomodoro timer"
             >
-              <Clock className="h-6 w-6 sm:h-5 sm:w-5 text-foreground" />
+              <Clock className="h-6 w-6 sm:h-5 sm:w-5 text-foreground" aria-hidden="true" />
             </Button>
             {/* Minimal active indicator */}
             {studying && (
-              <div className="absolute -top-1 -right-1 h-3 w-3 bg-green-500 rounded-full border border-white dark:border-gray-900 shadow-sm"></div>
+              <div className="absolute -top-1 -right-1 h-3 w-3 bg-success rounded-full border-2 border-background" aria-hidden="true"></div>
             )}
           </motion.div>
         ) : (
@@ -473,7 +474,7 @@ export default function StudyTimer() {
             className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 pointer-events-auto"
           >
             {/* RESPONSIVE FIX: Fluid width for mobile */}
-            <Card tier="elevated" className="shadow-lg" style={{ width: 'clamp(280px, 90vw, 320px)' }}>
+            <Card tier="elevated" style={{ width: 'clamp(280px, 90vw, 320px)' }}>
               <CardContent className="p-4 sm:p-6">
                 {/* Header — the only drag handle, so form fields stay tappable */}
                 <div
@@ -496,9 +497,10 @@ export default function StudyTimer() {
                     variant="ghost"
                     onClick={toggleExpanded}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className="h-8 w-8 p-0"
+                    className="h-10 w-10 p-0"
+                    aria-label="Close timer"
                   >
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </Button>
