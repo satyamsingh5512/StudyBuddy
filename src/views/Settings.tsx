@@ -198,7 +198,7 @@ export default function Settings() {
         setUser(data.user); // Update user with verified status
         setShowVerifyDialog(false);
         setOtp('');
-        toast({ title: 'Success', description: 'Email verified successfully!' });
+        toast({ title: 'Email verified' });
       } else {
         const data = await res.json();
         throw new Error(data.error || 'Invalid OTP');
@@ -291,7 +291,7 @@ export default function Settings() {
       setShowAvatarDialog(false);
       setSelectedFile(null);
       setPreviewUrl(null);
-      toast({ title: 'Avatar updated!', description: 'Your profile photo has been saved.' });
+      toast({ title: 'Profile photo saved' });
     } catch (err: any) {
       toast({ title: 'Upload failed', description: err.message, variant: 'destructive' });
     } finally {
@@ -510,8 +510,8 @@ export default function Settings() {
               <Label>Permanently delete account</Label>
               <p className="text-sm text-muted-foreground">
                 Removes your profile and every task, goal, journal, note, schedule, message, and
-                study record. This cannot be undone — deletion is verified with a code sent to
-                your email.
+                study record. This cannot be undone. StudyBuddy emails you a code to confirm
+                the deletion first.
               </p>
             </div>
             <Button variant="destructive" onClick={openDeleteDialog} className="shrink-0 gap-2">
@@ -660,7 +660,7 @@ export default function Settings() {
               disabled={!selectedFile || avatarUploading}
               className="w-full"
             >
-              {avatarUploading ? 'Uploading…' : selectedFile ? '✓ Save New Photo' : 'Select a photo above to upload'}
+              {avatarUploading ? 'Uploading…' : selectedFile ? 'Save new photo' : 'Select a photo above to upload'}
             </Button>
 
             <Button variant="ghost" onClick={handleResetAvatar} disabled={avatarUploading} className="w-full gap-2 text-muted-foreground text-xs">
