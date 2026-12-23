@@ -433,24 +433,49 @@ func GenerateSchedule(c *fiber.Ctx) error {
 	}
 	availContext := buildAvailabilityContext(avail, weekday)
 
+	// Refuse before calling the model when the prompt would be unsatisfiable
+	// (e.g. it is 22:15 and the day ends at 22:00). Models answer that with an
+	// empty array, which surfaced as a confusing "AI returned empty schedule".
+	usable := plannableWindows(availabilityForDay(avail, weekday), earliestMin)
+	if totalMinutes(usable) < minimumPlannableMinutes {
+		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{
+			"error": "There is no free time left in your availability for that day. Generate a schedule for tomorrow, or widen your available hours.",
+		})
+	}
+	// Small models handle one explicit list far better than wake/sleep, free
+	// windows, busy slots and a start-time rule they must intersect themselves.
+	// When those disagreed, every block landed outside the free time and the
+	// availability filter below dropped them all.
+	usableRule := fmt.Sprintf(
+		"Place every block ENTIRELY inside these usable windows (already adjusted for the current time and busy slots): %s. Never place anything outside them.",
+		describeWindows(usable),
+	)
+	blockRule := "6-10 blocks"
+	if totalMinutes(usable) < 180 {
+		blockRule = "as many blocks as fit (fewer is fine for short windows)"
+	}
+
 	// Build the AI prompt — concise and strict to work with smaller free models
 	systemPrompt := fmt.Sprintf(`You are a study schedule planner. Output ONLY a raw JSON array, nothing else.
 
 User: %s | Goal: %s | Date: %s
 Availability: %s
 Timing: %s
+Usable windows: %s
 
 Request: %s
 
 Return a JSON array where each object has EXACTLY these fields:
 [{"taskTitle":"...","subject":"...","description":"...","startTime":"HH:MM","endTime":"HH:MM","date":"%s","priority":"low|medium|high"}]
 
-Rules: 6-10 blocks, no overlaps, include breaks, 24-hour zero-padded time format, specific task titles, respect the Timing constraint above. Output ONLY the JSON array.`,
+Rules: %s, no overlaps, include breaks, 24-hour zero-padded time format, specific task titles, every block inside the usable windows. Output ONLY the JSON array.`,
 		user.Name, user.ExamGoal, body.Date,
 		availContext,
 		timingRule,
+		usableRule,
 		body.Prompt,
 		body.Date,
+		blockRule,
 	)
 
 	// Bound the external generation separately from MongoDB writes. Provider
@@ -476,7 +501,7 @@ Rules: 6-10 blocks, no overlaps, include breaks, 24-hour zero-padded time format
 	scheduleItems = fitToAvailability(scheduleItems, availabilityForDay(avail, weekday))
 	if len(scheduleItems) == 0 {
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{
-			"error": "None of the suggested blocks fit your availability for that day. Check your free hours, or try again.",
+			"error": fmt.Sprintf("The AI placed every block outside your free time (%s). Please try again.", describeWindows(usable)),
 		})
 	}
 
@@ -692,6 +717,66 @@ func buildAvailabilityContext(avail models.Availability, weekday int) string {
 
 // minimumBlockMinutes drops slivers left behind after trimming.
 const minimumBlockMinutes = 10
+
+// minimumPlannableMinutes is the least free time worth asking the model to fill.
+const minimumPlannableMinutes = 30
+
+// plannableWindows returns the intervals the planner may still use: the free
+// windows (or wake..sleep when none are set) from earliest onward, with busy
+// slots cut out. earliest < 0 means the whole day is available. Unconfigured
+// days use the same 08:00-22:00 bounds the prompt states.
+func plannableWindows(day dayAvailability, earliest int) []dayWindow {
+	lower := max(day.wake, earliest)
+	base := day.free
+	if len(base) == 0 {
+		base = []dayWindow{{start: day.wake, end: day.sleep}}
+	}
+	out := []dayWindow{}
+	for _, w := range base {
+		pieces := []dayWindow{{start: max(w.start, lower), end: min(w.end, day.sleep)}}
+		for _, busy := range day.busy {
+			next := []dayWindow{}
+			for _, p := range pieces {
+				if busy.end <= p.start || busy.start >= p.end {
+					next = append(next, p)
+					continue
+				}
+				if busy.start > p.start {
+					next = append(next, dayWindow{start: p.start, end: busy.start})
+				}
+				if busy.end < p.end {
+					next = append(next, dayWindow{start: busy.end, end: p.end})
+				}
+			}
+			pieces = next
+		}
+		for _, p := range pieces {
+			if p.end-p.start >= minimumBlockMinutes {
+				out = append(out, p)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].start < out[j].start })
+	return out
+}
+
+// totalMinutes sums the length of windows.
+func totalMinutes(windows []dayWindow) int {
+	total := 0
+	for _, w := range windows {
+		total += w.end - w.start
+	}
+	return total
+}
+
+// describeWindows renders windows as "HH:MM-HH:MM, HH:MM-HH:MM".
+func describeWindows(windows []dayWindow) string {
+	parts := make([]string, 0, len(windows))
+	for _, w := range windows {
+		parts = append(parts, formatClockMinutes(w.start)+"-"+formatClockMinutes(w.end))
+	}
+	return strings.Join(parts, ", ")
+}
 
 // fitToAvailability enforces the user's availability on what the model
 // returned, instead of trusting it to follow the prompt. Each block is

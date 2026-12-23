@@ -45,10 +45,12 @@ services:
       # Google returns through the Vercel /api proxy so the cookie stays first-party.
       - key: GOOGLE_CALLBACK_URL
         value: https://sbd.satym.in/api/auth/google/callback
+      # Must be a model OpenRouter currently serves for free (slug ends in :free).
+      # Free slugs get retired; check https://openrouter.ai/api/v1/models.
       - key: OPENROUTER_MODEL
-        value: meta-llama/llama-3.3-70b-instruct:free
+        value: google/gemma-4-26b-a4b-it:free
       - key: OPENROUTER_MENTOR_MODEL
-        value: meta-llama/llama-3.3-70b-instruct:free
+        value: google/gemma-4-26b-a4b-it:free
       # Paste the existing secret (32+ bytes, required at startup) so current
       # logins stay valid. A new value signs everyone out once.
       - key: SESSION_SECRET

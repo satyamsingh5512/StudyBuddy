@@ -58,7 +58,7 @@ func NewAIServiceFromEnv() AIService {
 			model = strings.TrimSpace(os.Getenv("OPENROUTER_MODEL"))
 		}
 		if model == "" {
-			model = "google/gemma-3-27b-it:free"
+			model = "google/gemma-4-26b-a4b-it:free"
 		}
 		providers = append(providers, aiProvider{"https://openrouter.ai/api/v1/chat/completions", key, model})
 	}
@@ -77,7 +77,11 @@ func (service *compatibleAIService) Complete(ctx context.Context, input AIReques
 	messages = append(messages, input.Messages...)
 	var lastErr error
 	for _, provider := range service.providers {
-		text, err := service.completeProvider(ctx, provider, input, messages)
+		providerMessages := messages
+		if strings.Contains(strings.ToLower(provider.model), "gemma") {
+			providerMessages = mergeSystemIntoUser(input.SystemPrompt, input.Messages)
+		}
+		text, err := service.completeProvider(ctx, provider, input, providerMessages)
 		if err == nil {
 			return text, nil
 		}
@@ -143,4 +147,22 @@ func (service *compatibleAIService) completeProvider(ctx context.Context, provid
 		return text, nil
 	}
 	return "", errors.New("AI provider is busy")
+}
+
+// mergeSystemIntoUser folds the system prompt into the first user message.
+// Some Gemma providers reject the system role, matching the schedule handler.
+func mergeSystemIntoUser(system string, input []AIMessage) []AIMessage {
+	out := make([]AIMessage, 0, len(input)+1)
+	merged := false
+	for _, message := range input {
+		if !merged && message.Role == "user" {
+			message.Content = system + "\n\n" + message.Content
+			merged = true
+		}
+		out = append(out, message)
+	}
+	if !merged {
+		out = append([]AIMessage{{Role: "user", Content: system}}, out...)
+	}
+	return out
 }
