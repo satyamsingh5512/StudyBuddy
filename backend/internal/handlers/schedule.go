@@ -413,8 +413,8 @@ func GenerateSchedule(c *fiber.Ctx) error {
 			})
 		}
 		timingRule = fmt.Sprintf(
-			"The current local time is %s. This schedule is for TODAY, so the FIRST block must start at %s and no block may be placed before %s. Plan only the remaining hours of the day.",
-			now.Format("15:04"), formatClockMinutes(earliestMin), formatClockMinutes(earliestMin),
+			"The current local time is %s. This schedule is for TODAY, so no block may be placed before %s. Plan only the remaining hours of the day.",
+			now.Format("15:04"), formatClockMinutes(earliestMin),
 		)
 	}
 
@@ -447,8 +447,8 @@ func GenerateSchedule(c *fiber.Ctx) error {
 	// When those disagreed, every block landed outside the free time and the
 	// availability filter below dropped them all.
 	usableRule := fmt.Sprintf(
-		"Place every block ENTIRELY inside these usable windows (already adjusted for the current time and busy slots): %s. Never place anything outside them.",
-		describeWindows(usable),
+		"Place every block ENTIRELY inside these usable windows (already adjusted for the current time and busy slots): %s. Never place anything outside them. The first block starts at %s.",
+		describeWindows(usable), formatClockMinutes(usable[0].start),
 	)
 	blockRule := "6-10 blocks"
 	if totalMinutes(usable) < 180 {
@@ -1020,6 +1020,8 @@ func doScheduleRequest(ctx context.Context, requestID, provider, endpoint, apiKe
 		return nil, 0, fmt.Errorf("could not parse schedule JSON: %w — got: %s", err, rawText[:safeMin(400, len(rawText))])
 	}
 	if len(items) == 0 {
+		content := result.Choices[0].Message.Content
+		log.Printf("ai_empty_schedule request_id=%s provider=%s model=%s content=%q", requestID, provider, model, content[:safeMin(500, len(content))])
 		return nil, 0, fmt.Errorf("AI returned empty schedule")
 	}
 
